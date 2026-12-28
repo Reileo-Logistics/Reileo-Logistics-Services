@@ -26,7 +26,7 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api/, '/backend/api'),
       },
 
-      '/images': {
+      '/images': {    
         target: 'http://reileo.local',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/images/, '/backend/images'),
