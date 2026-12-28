@@ -82,14 +82,7 @@ function describeSettingsTable($db, $tbl) {
             }
         }
     }
-    if ($statusField === null) $statusField = 'status';
-
-    return [
-        'idField'     => $idField,
-        'nameField'   => $nameField,
-        'statusField' => $statusField,
-        'allowedFields' => $allowedFields,
-    ];
+    
 }
 
 function handleSettingsCrud($baseName) {
@@ -171,6 +164,17 @@ function handleSettingsCrud($baseName) {
             }
         }
         return $row;
+    }
+
+    if (isset($_GET['schema']) || isset($_GET['describe'])) {
+        cs_echoJson([
+            'success' => true,
+            'table' => $tbl,
+            'idField' => $idField,
+            'nameField' => $nameField,
+            'statusField' => $statusField,
+            'allowedFields' => $allowedFields,
+        ]);
     }
 
     switch ($method) {
