@@ -57,30 +57,32 @@ const REPORTS = [
       ['helper1_allowance', 'Helper 1 Cash Advance'],
       ['helper2_allowance', 'Helper 2 Cash Advance'],
       ['travel_fund', 'Travel Fund (Total Amount)'],
-      ['b_gas', 'Billable - Gas'],
-      ['b_parking_fee', 'Billable - Parking Fee'],
-      ['b_toll_fee', 'Billable - Toll Fee'],
-      ['b_entrance_fee', 'Billable - Entrance Fee'],
-      ['b_mano', 'Billable - Mano'],
-      ['b_sop', 'Billable - SOP'],
-      ['b_demurrage_fee', 'Billable - Demurrage'],
-      ['b_extra_drop_fee', 'Billable - Extra Drop'],
-      ['b_backload_fee', 'Billable - Backload Fee'],
-      ['nb_gas', 'Non-Billable - Gas'],
-      ['nb_parking_fee', 'Non-Billable - Parking Fee'],
-      ['nb_toll_fee', 'Non-Billable - Toll Fee'],
-      ['nb_entrance_fee', 'Non-Billable - Entrance Fee'],
-      ['nb_mano', 'Non-Billable - Mano'],
-      ['nb_sop', 'Non-Billable - SOP'],
-      ['nb_demurrage_fee', 'Non-Billable - Demurrage'],
-      ['nb_extra_drop_fee', 'Non-Billable - Extra Drop'],
-      ['nb_backload_fee', 'Non-Billable - Backload Fee'],
+      ['b_gas', 'Gas'],
+      ['b_parking_fee', 'Parking Fee'],
+      ['b_toll_fee', 'Toll Fee'],
+      ['b_entrance_fee', 'Entrance Fee'],
+      ['b_mano', 'Mano'],
+      ['b_sop', 'SOP'],
+      ['b_demurrage_fee', 'Demurrage'],
+      ['b_extra_drop_fee', 'Extra Drop'],
+      ['b_backload_fee', 'Backload Fee'],
+      ['nb_gas', 'Gas'],
+      ['nb_parking_fee', 'Parking Fee'],
+      ['nb_toll_fee', 'Toll Fee'],
+      ['nb_entrance_fee', 'Entrance Fee'],
+      ['nb_mano', 'Mano'],
+      ['nb_sop', 'SOP'],
+      ['nb_demurrage_fee', 'Demurrage'],
+      ['nb_extra_drop_fee', 'Extra Drop'],
+      ['nb_backload_fee', 'Backload Fee'],
       ['total_expenses', 'Total Expenses'],
       ['return_amount', 'Return'],
       ['billing_amount', 'Billing'],
       ['operating_cost', 'Operating Cost'],
       ['net_amount', 'Net Amount'],
-      ['area', 'References'],
+      // ['area', 'References'],
+      ['client_ref_no', 'Client Ref #'],
+      ['other_ref_no', 'Other Ref #'],
       ['remarks', 'Remarks'],
     ],
     optionalExcelColumns: [
@@ -88,8 +90,8 @@ const REPORTS = [
       ['customer_name', 'Customer'],
       ['origin_name', 'Origin'],
       ['depot_name', 'Depot'],
-      ['client_ref_no', 'Client Ref #'],
-      ['other_ref_no', 'Other Ref #'],
+      // ['client_ref_no', 'Client Ref #'],
+      // ['other_ref_no', 'Other Ref #'],
       ['vendor_name', 'Trucker'],
       ['agency', 'Agency'],
       ['commodity_type', 'Commodity'],
@@ -339,11 +341,11 @@ function downloadExcel(report, rows, filters = {}, selectedColumns = null) {
     return `<td style="${style}">${formatted}</td>`;
   }).join('')}</tr>`).join('');
   const html = `<html><head><meta charset="UTF-8"><style>
-    table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 10pt; }
-    th, td { border: 0; padding: 8px 10px; white-space: nowrap; }
-    th { background: #dbeafe; color: #1f2937; font-weight: bold; text-align: center; }
+    table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 12pt; }
+    th, td { border: 0; padding: 10px 14px; white-space: nowrap; }
+    th { background: #fff; color: #000; font-weight: bold; text-align: center; }
     td { background: #fff; vertical-align: middle; }
-    tr:nth-child(even) td:not([style]) { background: #f8fafc; }
+    tbody tr:nth-child(even) td { background: #d9d9d9; }
   </style></head><body><table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
   const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const url = URL.createObjectURL(blob);
