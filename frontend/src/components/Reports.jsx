@@ -12,7 +12,78 @@ const REPORTS = [
       ['status_name', 'Status'], ['client_rate', 'Client Rate'],
     ],
     excelColumns: [
-      ['booking_no', 'Booking #'],
+      /*
+       * Previous booking report columns kept here for reference.
+       * ['booking_no', 'Booking #'], ['booking_type', 'Type'],
+       * ['customer_name', 'Customer'], ['origin_name', 'Origin'],
+       * ['depot_name', 'Depot'], ['client_ref_no', 'Client Ref #'],
+       * ['other_ref_no', 'Other Ref #'], ['vendor_name', 'Trucker'],
+       * ['agency', 'Agency'], ['plate_no', 'Plate No'],
+       * ['delivery_date', 'Delivery Date'], ['commodity_type', 'Commodity'],
+       * ['status_name', 'Status'], ['created_by', 'Created By'],
+       * ['subcon', 'Sub Con?'], ['client_rate', 'Client Rate'],
+       * ['subcon_rate', 'Subcon Rate'], ['dispatch_date', 'Dispatched Date'],
+       * ['destination_name', 'Farthest Destination'], ['odometer_dispatched', 'Odometer-Dispatched'],
+       * ['odometer_delivered', 'Odometer-Delivered'], ['fuel_po', 'PO Number (Fuel PO)'],
+       * ['fuel', 'Fuel (L)'], ['fuel_price', 'Fuel Price'],
+       * ['vehicle_type', 'Truck Type'], ['billing_invoice', 'Billing Invoice'],
+       * ['billed', 'Billed'], ['route_code', 'Route Code'],
+       * ['remarks', 'Remarks'], ['charges', 'Charges'],
+       * ['b_toll_fees', 'Toll Fees'], ['b_other_fees', 'Other Expenses/Fees'],
+       * ['b_extra_drop', 'Extra Drop'], ['b_extra_helper', 'Extra Helper'],
+       * ['nb_parking_fees', 'Parking Fees'], ['nb_backload_fees', 'Backload Fee'],
+       * ['nb_demurrage_fees', 'Demurrage Fee'], ['nb_toll_fees', 'Toll Fee - Non-Billable'],
+       * ['driver', 'Driver'], ['helper1', 'Helper 1'], ['helper2', 'Helper 2'],
+       * ['driver_allowance', 'Driver Allowance'], ['helper1_allowance', 'Helper 1 Allowance'],
+       * ['helper2_allowance', 'Helper 2 Allowance'], ['driver_agency', 'Driver Agency'],
+       * ['helper1_agency', 'Helper 1 Agency'], ['helper2_agency', 'Helper 2 Agency'],
+       * ['trip_allowance', 'Trip Allowance'], ['remarks_2', 'Remarks 2'],
+       * ['billing_date', 'Billing Date'], ['truck_category', 'Truck Category'],
+       * ['driver_contact', "Driver's Contact Number"], ['helper1_contact', 'Helper 1 Contact Number'],
+       * ['helper2_contact', 'Helper 2 Contact Number'], ['aging', 'Aging'],
+       * ['created_at', 'Date Created'], ['delivered_datetime', 'Delivered Date'],
+       * ['received_datetime', 'Received Date'], ['completed_at', 'Completed Date'],
+       */
+      ['booking_no', 'Waybill #'],
+      ['delivery_date', 'Delivery Date'],
+      ['plate_no', 'Plate Num'],
+      ['driver', 'Driver'],
+      ['helper1', 'Helper 1'],
+      ['helper2', 'Helper 2'],
+      ['driver_rate', 'Driver Rate'],
+      ['helper1_rate', 'Helper 1 Rate'],
+      ['helper2_rate', 'Helper 2 Rate'],
+      ['driver_allowance', 'Driver Cash Advance'],
+      ['helper1_allowance', 'Helper 1 Cash Advance'],
+      ['helper2_allowance', 'Helper 2 Cash Advance'],
+      ['travel_fund', 'Travel Fund (Total Amount)'],
+      ['b_gas', 'Billable - Gas'],
+      ['b_parking_fee', 'Billable - Parking Fee'],
+      ['b_toll_fee', 'Billable - Toll Fee'],
+      ['b_entrance_fee', 'Billable - Entrance Fee'],
+      ['b_mano', 'Billable - Mano'],
+      ['b_sop', 'Billable - SOP'],
+      ['b_demurrage_fee', 'Billable - Demurrage'],
+      ['b_extra_drop_fee', 'Billable - Extra Drop'],
+      ['b_backload_fee', 'Billable - Backload Fee'],
+      ['nb_gas', 'Non-Billable - Gas'],
+      ['nb_parking_fee', 'Non-Billable - Parking Fee'],
+      ['nb_toll_fee', 'Non-Billable - Toll Fee'],
+      ['nb_entrance_fee', 'Non-Billable - Entrance Fee'],
+      ['nb_mano', 'Non-Billable - Mano'],
+      ['nb_sop', 'Non-Billable - SOP'],
+      ['nb_demurrage_fee', 'Non-Billable - Demurrage'],
+      ['nb_extra_drop_fee', 'Non-Billable - Extra Drop'],
+      ['nb_backload_fee', 'Non-Billable - Backload Fee'],
+      ['total_expenses', 'Total Expenses'],
+      ['return_amount', 'Return'],
+      ['billing_amount', 'Billing'],
+      ['operating_cost', 'Operating Cost'],
+      ['net_amount', 'Net Amount'],
+      ['area', 'References'],
+      ['remarks', 'Remarks'],
+    ],
+    optionalExcelColumns: [
       ['booking_type', 'Type'],
       ['customer_name', 'Customer'],
       ['origin_name', 'Origin'],
@@ -21,8 +92,6 @@ const REPORTS = [
       ['other_ref_no', 'Other Ref #'],
       ['vendor_name', 'Trucker'],
       ['agency', 'Agency'],
-      ['plate_no', 'Plate No'],
-      ['delivery_date', 'Delivery Date'],
       ['commodity_type', 'Commodity'],
       ['status_name', 'Status'],
       ['created_by', 'Created By'],
@@ -40,22 +109,15 @@ const REPORTS = [
       ['billing_invoice', 'Billing Invoice'],
       ['billed', 'Billed'],
       ['route_code', 'Route Code'],
-      ['remarks', 'Remarks'],
       ['charges', 'Charges'],
-      ['b_toll_fees', 'Toll Fees'],
-      ['b_other_fees', 'Other Expenses/Fees'],
-      ['b_extra_drop', 'Extra Drop'],
+      ['b_toll_fees', 'Toll Fees (Legacy)'],
+      ['b_other_fees', 'Other Expenses/Fees (Legacy)'],
+      ['b_extra_drop', 'Extra Drop (Legacy)'],
       ['b_extra_helper', 'Extra Helper'],
-      ['nb_parking_fees', 'Parking Fees'],
-      ['nb_backload_fees', 'Backload Fee'],
-      ['nb_demurrage_fees', 'Demurrage Fee'],
-      ['nb_toll_fees', 'Toll Fee - Non-Billable'],
-      ['driver', 'Driver'],
-      ['helper1', 'Helper 1'],
-      ['helper2', 'Helper 2'],
-      ['driver_allowance', 'Driver Allowance'],
-      ['helper1_allowance', 'Helper 1 Allowance'],
-      ['helper2_allowance', 'Helper 2 Allowance'],
+      ['nb_parking_fees', 'Parking Fees (Legacy)'],
+      ['nb_backload_fees', 'Backload Fee (Legacy)'],
+      ['nb_demurrage_fees', 'Demurrage Fee (Legacy)'],
+      ['nb_toll_fees', 'Toll Fee - Non-Billable (Legacy)'],
       ['driver_agency', 'Driver Agency'],
       ['helper1_agency', 'Helper 1 Agency'],
       ['helper2_agency', 'Helper 2 Agency'],
@@ -222,13 +284,66 @@ function escapeExcel(value) {
 
 function downloadExcel(report, rows, filters = {}, selectedColumns = null) {
   const exportColumns = selectedColumns || report.excelColumns || report.columns;
+  /*
+   * Previous XLS export implementation kept for reference:
+   *
+   * const header = exportColumns.map(([, label]) => `<th>${escapeExcel(label)}</th>`).join('');
+   * const body = rows.map((row) => `<tr>${exportColumns.map(([key]) => `<td>${escapeExcel(row[key])}</td>`).join('')}</tr>`).join('');
+   *
+   * The HTML table used bordered cells and did not calculate booking totals.
+   */
+  const money = (value) => {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  };
+  const billableKeys = ['b_gas', 'b_parking_fee', 'b_toll_fee', 'b_entrance_fee', 'b_mano', 'b_sop', 'b_demurrage_fee', 'b_extra_drop_fee', 'b_backload_fee'];
+  const nonBillableKeys = ['nb_gas', 'nb_parking_fee', 'nb_toll_fee', 'nb_entrance_fee', 'nb_mano', 'nb_sop', 'nb_demurrage_fee', 'nb_extra_drop_fee', 'nb_backload_fee'];
+
+  const preparedRows = report.key === 'bookings' ? rows.map((row) => {
+    const billable = billableKeys.reduce((sum, key) => sum + money(row[key]), 0);
+    const nonBillable = nonBillableKeys.reduce((sum, key) => sum + money(row[key]), 0);
+    const travelFund = money(row.travel_fund);
+    const diesel = money(row.diesel_fuel);
+    const crewRate = money(row.driver_rate) + money(row.helper1_rate) + money(row.helper2_rate);
+    const billing = money(row.client_rate) + billable;
+    const operatingCost = nonBillable + diesel + crewRate;
+    return {
+      ...row,
+      total_expenses: billable + nonBillable,
+      return_amount: travelFund - (billable + nonBillable),
+      billing_amount: billing,
+      operating_cost: operatingCost,
+      net_amount: billing - operatingCost,
+    };
+  }) : rows;
+
   const header = exportColumns.map(([, label]) => `<th>${escapeExcel(label)}</th>`).join('');
-  const body = rows.map((row) => `<tr>${exportColumns.map(([key]) => `<td>${escapeExcel(row[key])}</td>`).join('')}</tr>`).join('');
+  const body = preparedRows.map((row) => `<tr>${exportColumns.map(([key]) => {
+    const isBillable = report.key === 'bookings' && key.startsWith('b_');
+    const isNonBillable = report.key === 'bookings' && key.startsWith('nb_');
+    const value = row[key];
+    const numericKeys = [
+      'driver_rate', 'helper1_rate', 'helper2_rate', 'driver_allowance', 'helper1_allowance',
+      'helper2_allowance', 'travel_fund', 'total_expenses', 'return_amount', 'billing_amount',
+      'operating_cost', 'net_amount', ...billableKeys, ...nonBillableKeys,
+    ];
+    const isNumeric = numericKeys.includes(key);
+    const style = [
+      isBillable ? 'background:#dff3df;' : '',
+      isNonBillable ? 'background:#f8d7da;' : '',
+      isNumeric ? 'text-align:center;' : '',
+    ].join('');
+    const formatted = isNumeric && value !== null && value !== undefined && value !== ''
+      ? money(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : escapeExcel(value);
+    return `<td style="${style}">${formatted}</td>`;
+  }).join('')}</tr>`).join('');
   const html = `<html><head><meta charset="UTF-8"><style>
     table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 10pt; }
-    th, td { border: 1px solid #7f7f7f; padding: 5px 7px; white-space: nowrap; }
-    th { background: #f4b183; color: #000; font-weight: bold; text-align: center; }
-    td { background: #fff; vertical-align: top; }
+    th, td { border: 0; padding: 8px 10px; white-space: nowrap; }
+    th { background: #dbeafe; color: #1f2937; font-weight: bold; text-align: center; }
+    td { background: #fff; vertical-align: middle; }
+    tr:nth-child(even) td:not([style]) { background: #f8fafc; }
   </style></head><body><table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
   const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -376,11 +491,12 @@ export default function Reports() {
   };
   const renderExportColumnChecklist = (report) => {
     const selectedKeys = exportColumnKeys[report.key] || [];
+    const availableColumns = [...report.excelColumns, ...(report.optionalExcelColumns || [])];
     return (
       <section className="report-export-columns">
         <h3>Excel Columns</h3>
         <div className="report-export-column-list">
-          {report.excelColumns.map(([key, label]) => (
+          {availableColumns.map(([key, label]) => (
             <label key={key}>
               <input
                 type="checkbox"
@@ -402,7 +518,7 @@ export default function Reports() {
       </section>
     );
   };
-  const getSelectedExportColumns = (report) => report.excelColumns
+  const getSelectedExportColumns = (report) => [...report.excelColumns, ...(report.optionalExcelColumns || [])]
     .filter(([key]) => (exportColumnKeys[report.key] || []).includes(key));
 
   const renderSelect = (key, options, valueKey, labelKey, placeholder) => (

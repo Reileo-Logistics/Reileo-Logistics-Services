@@ -24,6 +24,7 @@ $tables = [
     'bk_fuel_trip' => tableName('bk_fuel_trip'),
     'bk_b_expenses' => tableName('bk_b_expenses'),
     'bk_nb_expenses' => tableName('bk_nb_expenses'),
+    'bk_expenses' => tableName('bk_expenses'),
     'users' => tableName('reileo_logistics_services_users'),
     'booking_personnel' => tableName('booking_personnel'),
     'personnel' => tableName('personnel'),
@@ -42,6 +43,106 @@ $fuelTripTable = $tables['bk_fuel_trip'];
 $fuelAreaSelect = $db->query("SHOW COLUMNS FROM `{$fuelTripTable}` LIKE 'area'")->fetch()
     ? 'f.area'
     : 'NULL AS area';
+$travelFundsTable = $tables['bk_expenses'];
+$travelFundColumns = $db->query("SHOW COLUMNS FROM `{$travelFundsTable}`")->fetchAll();
+$travelFundColumnNames = array_map(static fn($column) => $column['Field'], $travelFundColumns);
+$travelFundSelect = in_array('travel_fund', $travelFundColumnNames, true)
+    ? 'tf.travel_fund'
+    : '0 AS travel_fund';
+$cashBackSelect = in_array('cash_back', $travelFundColumnNames, true)
+    ? 'tf.cash_back'
+    : '0 AS cash_back';
+$travelFundJoin = ($travelFundSelect !== '0 AS travel_fund' || $cashBackSelect !== '0 AS cash_back')
+    ? "LEFT JOIN `{$tables['bk_expenses']}` tf ON tf.booking_id = b.booking_id"
+    : '';
+
+$tableExists = static function ($db, $table) {
+    $stmt = $db->prepare('SHOW TABLES LIKE ?');
+    $stmt->execute([$table]);
+    return (bool)$stmt->fetch();
+};
+
+$billableExpenseTableExists = $tableExists($db, $tables['bk_b_expenses']);
+$nonBillableExpenseTableExists = $tableExists($db, $tables['bk_nb_expenses']);
+$legacyExpenseTableExists = $tableExists($db, $tables['bk_expenses']);
+ $personnelTableColumns = $db->query("SHOW COLUMNS FROM `{$tables['booking_personnel']}`")->fetchAll();
+$personnelColumnNames = array_map(static fn($column) => $column['Field'], $personnelTableColumns);
+$grossRateColumnSelect = in_array('gross_rate', $personnelColumnNames, true)
+    ? 'COALESCE(%s.gross_rate, %s.rate)'
+    : 'COALESCE(%s.rate, 0)';
+$driverRateSelect = sprintf($grossRateColumnSelect, 'dbp', 'dbp');
+$helper1RateSelect = sprintf($grossRateColumnSelect, 'hbp', 'hbp');
+$helper2RateSelect = sprintf($grossRateColumnSelect, 'h2bp', 'h2bp');
+
+if ($billableExpenseTableExists) {
+    $billableExpenseSelect = 'be.gas AS b_gas,
+                be.parking_fee AS b_parking_fee,
+                be.toll_fee AS b_toll_fee,
+                be.entrance_fee AS b_entrance_fee,
+                be.mano AS b_mano,
+                be.SOP AS b_sop,
+                be.demurrage_fee AS b_demurrage_fee,
+                be.extra_drop_fee AS b_extra_drop_fee,
+                be.backload_fee AS b_backload_fee';
+    $billableExpenseJoin = "LEFT JOIN `{$tables['bk_b_expenses']}` be ON be.booking_id = b.booking_id";
+} elseif ($legacyExpenseTableExists) {
+    $billableExpenseSelect = '0 AS b_gas,
+                0 AS b_parking_fee,
+                COALESCE(be.b_toll_fees, 0) AS b_toll_fee,
+                0 AS b_entrance_fee,
+                0 AS b_mano,
+                0 AS b_sop,
+                0 AS b_demurrage_fee,
+                COALESCE(be.b_extra_drop, 0) AS b_extra_drop_fee,
+                0 AS b_backload_fee';
+    $billableExpenseJoin = "LEFT JOIN `{$tables['bk_expenses']}` be ON be.booking_id = b.booking_id";
+} else {
+    $billableExpenseSelect = '0 AS b_gas,
+                0 AS b_parking_fee,
+                0 AS b_toll_fee,
+                0 AS b_entrance_fee,
+                0 AS b_mano,
+                0 AS b_sop,
+                0 AS b_demurrage_fee,
+                0 AS b_extra_drop_fee,
+                0 AS b_backload_fee';
+    $billableExpenseJoin = '';
+}
+
+if ($nonBillableExpenseTableExists) {
+    $nonBillableExpenseSelect = 'nbe.gas AS nb_gas,
+                nbe.parking_fee AS nb_parking_fee,
+                nbe.toll_fee AS nb_toll_fee,
+                nbe.entrance_fee AS nb_entrance_fee,
+                nbe.mano AS nb_mano,
+                nbe.SOP AS nb_sop,
+                nbe.demurrage_fee AS nb_demurrage_fee,
+                nbe.extra_drop_fee AS nb_extra_drop_fee,
+                nbe.backload_fee AS nb_backload_fee';
+    $nonBillableExpenseJoin = "LEFT JOIN `{$tables['bk_nb_expenses']}` nbe ON nbe.booking_id = b.booking_id";
+} elseif ($legacyExpenseTableExists) {
+    $nonBillableExpenseSelect = '0 AS nb_gas,
+                COALESCE(be.nb_parking_fees, 0) AS nb_parking_fee,
+                COALESCE(be.nb_toll_fees, 0) AS nb_toll_fee,
+                0 AS nb_entrance_fee,
+                0 AS nb_mano,
+                0 AS nb_sop,
+                COALESCE(be.nb_demurrage_fees, 0) AS nb_demurrage_fee,
+                0 AS nb_extra_drop_fee,
+                COALESCE(be.nb_backload_fees, 0) AS nb_backload_fee';
+    $nonBillableExpenseJoin = '';
+} else {
+    $nonBillableExpenseSelect = '0 AS nb_gas,
+                0 AS nb_parking_fee,
+                0 AS nb_toll_fee,
+                0 AS nb_entrance_fee,
+                0 AS nb_mano,
+                0 AS nb_sop,
+                0 AS nb_demurrage_fee,
+                0 AS nb_extra_drop_fee,
+                0 AS nb_backload_fee';
+    $nonBillableExpenseJoin = '';
+}
 
 function reportJson($data, $code = 200) {
     http_response_code($code);
@@ -135,14 +236,15 @@ try {
                 vd.vendor_name, r.client_ref_no, r.other_ref_no, cc.client_rate, cc.subcon_rate,
                 r.remarks, b.route_code, b.trips_number, b.drops_number,
                 {$fuelAreaSelect}, f.charges, f.trip_allowance, f.fuel, f.fuel_po, f.fuel_amount,
-                be.toll_fee AS b_toll_fees,
-                COALESCE(be.gas, 0) + COALESCE(be.parking_fee, 0) +
-                    COALESCE(be.entrance_fee, 0) + COALESCE(be.mano, 0) +
-                    COALESCE(be.sop, 0) + COALESCE(be.demurrage_fee, 0) +
-                    COALESCE(be.backload_fee, 0) AS b_other_fees,
-                be.extra_drop_fee AS b_extra_drop, NULL AS b_extra_helper,
-                nbe.parking_fee AS nb_parking_fees, nbe.backload_fee AS nb_backload_fees,
-                nbe.demurrage_fee AS nb_demurrage_fees, nbe.toll_fee AS nb_toll_fees,
+                COALESCE(f.fuel_amount, 0) AS diesel_fuel,
+                {$billableExpenseSelect},
+                {$nonBillableExpenseSelect},
+                {$travelFundSelect}, {$cashBackSelect},
+                0 AS b_toll_fees,
+                0 AS b_other_fees,
+                0 AS b_extra_drop, NULL AS b_extra_helper,
+                0 AS nb_parking_fees, 0 AS nb_backload_fees,
+                0 AS nb_demurrage_fees, 0 AS nb_toll_fees,
                 bv.odometer AS odometer_delivered,
                 b.delivered_datetime, b.received_datetime, b.completed_at, b.created_at,
                 CASE WHEN COALESCE(bv.vendor_id, v.vendor_id) IS NULL THEN 'No' ELSE 'Yes' END AS subcon,
@@ -166,6 +268,9 @@ try {
                 (SELECT GROUP_CONCAT(dbp.allowance SEPARATOR ', ')
                  FROM `{$tables['booking_personnel']}` dbp
                  WHERE dbp.booking_id = b.booking_id AND dbp.assignment_role = 'driver') AS driver_allowance,
+                (SELECT GROUP_CONCAT({$driverRateSelect} SEPARATOR ', ')
+                 FROM `{$tables['booking_personnel']}` dbp
+                 WHERE dbp.booking_id = b.booking_id AND dbp.assignment_role = 'driver') AS driver_rate,
                 (SELECT GROUP_CONCAT(CONCAT_WS(' ', hp.first_name, hp.middle_name, hp.last_name) SEPARATOR ', ')
                  FROM `{$tables['booking_personnel']}` hbp
                  JOIN `{$tables['personnel']}` hp ON hp.personnel_id = hbp.personnel_id
@@ -177,6 +282,9 @@ try {
                 (SELECT GROUP_CONCAT(hbp.allowance SEPARATOR ', ')
                  FROM `{$tables['booking_personnel']}` hbp
                  WHERE hbp.booking_id = b.booking_id AND hbp.assignment_role = 'helper1') AS helper1_allowance,
+                (SELECT GROUP_CONCAT({$helper1RateSelect} SEPARATOR ', ')
+                 FROM `{$tables['booking_personnel']}` hbp
+                 WHERE hbp.booking_id = b.booking_id AND hbp.assignment_role = 'helper1') AS helper1_rate,
                 (SELECT GROUP_CONCAT(hv.vendor_name SEPARATOR ', ')
                  FROM `{$tables['booking_personnel']}` hbp
                  JOIN `{$tables['p_employment']}` he ON he.personnel_id = hbp.personnel_id
@@ -193,6 +301,9 @@ try {
                 (SELECT GROUP_CONCAT(h2bp.allowance SEPARATOR ', ')
                  FROM `{$tables['booking_personnel']}` h2bp
                  WHERE h2bp.booking_id = b.booking_id AND h2bp.assignment_role = 'helper2') AS helper2_allowance,
+                (SELECT GROUP_CONCAT({$helper2RateSelect} SEPARATOR ', ')
+                 FROM `{$tables['booking_personnel']}` h2bp
+                 WHERE h2bp.booking_id = b.booking_id AND h2bp.assignment_role = 'helper2') AS helper2_rate,
                 (SELECT GROUP_CONCAT(hv.vendor_name SEPARATOR ', ')
                  FROM `{$tables['booking_personnel']}` h2bp
                  JOIN `{$tables['p_employment']}` he ON he.personnel_id = h2bp.personnel_id
@@ -216,8 +327,9 @@ try {
                 LEFT JOIN `{$tables['bk_references']}` r ON r.booking_id = b.booking_id
                 LEFT JOIN `{$tables['bk_client_cost']}` cc ON cc.booking_id = b.booking_id
                 LEFT JOIN `{$tables['bk_fuel_trip']}` f ON f.booking_id = b.booking_id
-                LEFT JOIN `{$tables['bk_b_expenses']}` be ON be.booking_id = b.booking_id
-                LEFT JOIN `{$tables['bk_nb_expenses']}` nbe ON nbe.booking_id = b.booking_id
+                {$billableExpenseJoin}
+                {$nonBillableExpenseJoin}
+                {$travelFundJoin}
                 LEFT JOIN `{$tables['users']}` u ON u.user_id = b.created_by
                 ORDER BY b.booking_id DESC");
             reportJson($stmt->fetchAll());
