@@ -80,6 +80,9 @@ function detectBankInfo($db, $tblCustomers, $tblCBank, $custCols, $bankCols) {
     $hasBankDepotNew = in_array('depot_id', $bankCols, true);
     $hasBankDepotOld = in_array('depot', $bankCols, true);
     $bankDepotCol = $hasBankDepotNew ? 'depot_id' : ($hasBankDepotOld ? 'depot' : null);
+    $bankRateColumn = in_array('rate_type', $bankCols, true)
+        ? 'rate_type'
+        : (in_array('rate', $bankCols, true) ? 'rate' : null);
 
     $info = [
         'use_bank_table' => $hasBankTbl && in_array('customer_id', $bankCols, true),
@@ -87,13 +90,15 @@ function detectBankInfo($db, $tblCustomers, $tblCBank, $custCols, $bankCols) {
         'cust_depot'  => $hasDepotCust,
         'cust_depot_col' => $custDepotCol,
         'bank_depot_col' => $bankDepotCol,
+        'bank_rate_column' => $bankRateColumn,
         'bank_fields' => [],
     ];
 
     if ($info['use_bank_table']) {
-        foreach (['contact_person','tin','account_code','rate_type','status'] as $f) {
+        foreach (['contact_person','tin','account_code','status'] as $f) {
             if (in_array($f, $bankCols, true)) $info['bank_fields'][] = $f;
         }
+        if ($bankRateColumn) $info['bank_fields'][] = $bankRateColumn;
         if ($bankDepotCol) $info['bank_fields'][] = $bankDepotCol;
     }
     return $info;
@@ -132,7 +137,11 @@ function selectSql($db, $tblCustomers, $tblCBank, $tblDepots, $tblCEmail, $email
     $bankDepotCol = $bankCfg['bank_depot_col'] ?? null;
     if ($bankCfg['use_bank_table']) {
         $bankSel[] = "bi.c_bank_id";
-        foreach ($bankCfg['bank_fields'] as $f) $bankSel[] = "bi.{$f}";
+        foreach ($bankCfg['bank_fields'] as $f) {
+            $bankSel[] = $f === $bankCfg['bank_rate_column']
+                ? "bi.{$f} AS rate_type"
+                : "bi.{$f}";
+        }
         if ($bankDepotCol && $bankDepotCol === 'depot_id') {
             $bankSel[] = "d.depot_name";
         } else {
@@ -321,9 +330,11 @@ switch ($method) {
                     'contact_person' => $contact_person,
                     'tin'            => $tin,
                     'account_code'   => $account_code,
-                    'rate_type'      => $rate_type,
                     'status'         => $status,
                 ];
+                if ($bankCfg['bank_rate_column']) {
+                    $bankMap[$bankCfg['bank_rate_column']] = $rate_type;
+                }
                 if ($bankDepotCol) {
                     $bankMap[$bankDepotCol] = ($bankDepotCol === 'depot_id') ? $depot_id : $depotText;
                 }
@@ -466,9 +477,11 @@ switch ($method) {
                         'contact_person' => $contact_person,
                         'tin'            => $tin,
                         'account_code'   => $account_code,
-                        'rate_type'      => $rate_type,
                         'status'         => $status,
                     ];
+                    if ($bankCfg['bank_rate_column']) {
+                        $bankMapUpd[$bankCfg['bank_rate_column']] = $rate_type;
+                    }
                     if ($bankDepotCol) {
                         $bankMapUpd[$bankDepotCol] = ($bankDepotCol === 'depot_id') ? $depot_id : $depotText;
                     }
@@ -486,9 +499,11 @@ switch ($method) {
                         'contact_person' => $contact_person,
                         'tin'            => $tin,
                         'account_code'   => $account_code,
-                        'rate_type'      => $rate_type,
                         'status'         => $status,
                     ];
+                    if ($bankCfg['bank_rate_column']) {
+                        $bankMapIns[$bankCfg['bank_rate_column']] = $rate_type;
+                    }
                     if ($bankDepotCol) {
                         $bankMapIns[$bankDepotCol] = ($bankDepotCol === 'depot_id') ? $depot_id : $depotText;
                     }

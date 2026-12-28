@@ -335,7 +335,8 @@ switch ($method) {
         $depot_id = ($depotValue === null || $depotValue === '' || (int)$depotValue === 0)
             ? null
             : (int)$depotValue;
-        $GPS = trim($vehicle_location['GPS'] ?? '');
+        $GPS = trim((string)($vehicle_location['GPS'] ?? ''));
+        $GPS = $GPS === '' ? null : $GPS;
 
         // vehicle_specifications
         $chassis_no = trim($vehicle_specifications['chassis_no'] ?? null);
@@ -344,7 +345,7 @@ switch ($method) {
         $engine_no = trim($vehicle_specifications['engine_no'] ?? null);
         $engine_size = trim($vehicle_specifications['engine_size'] ?? null);
         $fuel_type = trim($vehicle_specifications['fuel_type'] ?? null);
-        $transmission = trim($vehicle_specifications['transmission'] ?? null);
+        $transmission = trim((string)($vehicle_specifications['transmission'] ?? '')) ?: null;
         
         // vehicle_regist_compli
         $or_date = trim($vehicle_regist_compli['or_date'] ?? null);
@@ -356,9 +357,9 @@ switch ($method) {
         $mv_file_no = trim($vehicle_regist_compli['mv_file_no'] ?? null);
         $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? null);
         $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? null);
-        $registration_type = trim($vehicle_regist_compli['registration_type'] ?? null);
+        $registration_type = trim((string)($vehicle_regist_compli['registration_type'] ?? '')) ?: null;
         $registration_date = trim($vehicle_regist_compli['registration_date'] ?? null);
-        $rfid_type = trim($vehicle_regist_compli['rfid_type'] ?? null);
+        $rfid_type = trim((string)($vehicle_regist_compli['rfid_type'] ?? '')) ?: null;
         $rfid_account_no = trim($vehicle_regist_compli['rfid_account_no'] ?? null);
 
         // vehicle_insurance
@@ -654,7 +655,8 @@ switch ($method) {
             $depot_id = ($depotValue === null || $depotValue === '' || (int)$depotValue === 0)
                 ? null
                 : (int)$depotValue;
-            $GPS = trim($vehicle_location['GPS'] ?? '');
+            $GPS = trim((string)($vehicle_location['GPS'] ?? ''));
+            $GPS = $GPS === '' ? null : $GPS;
 
             // vehicle_specifications
             $chassis_no = trim($vehicle_specifications['chassis_no'] ?? '');
@@ -663,7 +665,7 @@ switch ($method) {
             $engine_no = trim($vehicle_specifications['engine_no'] ?? '');
             $engine_size = trim($vehicle_specifications['engine_size'] ?? '');
             $fuel_type = trim($vehicle_specifications['fuel_type'] ?? '');
-            $transmission = trim($vehicle_specifications['transmission'] ?? '');
+            $transmission = trim((string)($vehicle_specifications['transmission'] ?? '')) ?: null;
             
             // vehicle_regist_compli
             $or_date = trim($vehicle_regist_compli['or_date'] ?? '');
@@ -675,9 +677,9 @@ switch ($method) {
             $mv_file_no = trim($vehicle_regist_compli['mv_file_no'] ?? '');
             $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? '');
             $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? '');
-            $registration_type = trim($vehicle_regist_compli['registration_type'] ?? '');
+            $registration_type = trim((string)($vehicle_regist_compli['registration_type'] ?? '')) ?: null;
             $registration_date = trim($vehicle_regist_compli['registration_date'] ?? '');
-            $rfid_type = trim($vehicle_regist_compli['rfid_type'] ?? '');
+            $rfid_type = trim((string)($vehicle_regist_compli['rfid_type'] ?? '')) ?: null;
             $rfid_account_no = trim($vehicle_regist_compli['rfid_account_no'] ?? '');
 
             // vehicle_insurance
