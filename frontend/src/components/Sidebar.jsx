@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
@@ -33,6 +33,15 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const [accountOpen, setAccountOpen] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isOpen, onClose]);
+
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
@@ -40,7 +49,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
 
   return (
     <>
-    <aside className={`sidebar${isOpen ? ' sidebar-open' : ''}`}>
+    <aside className={`sidebar${isOpen ? ' sidebar-open' : ''}`} aria-label="Primary navigation">
       <div className="sidebar-brand">
         <img src="/logo.png" alt="Reileo Logistics Services" />
         <button
@@ -52,7 +61,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           <X size={18} />
         </button>
       </div>
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Application pages">
         {NAV.map(({ to, label, Icon }) => (
           <NavLink key={to} to={to} onClick={onClose}>
             <Icon size={16} /> <span>{label}</span>
@@ -64,6 +73,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
           type="button"
           className="sidebar-account-trigger"
           onClick={() => { setAccountOpen(true); onClose(); }}
+          aria-haspopup="dialog"
         >
           <UserCog size={15} />
           <span>
@@ -71,7 +81,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
             <span className="u-role">Manage account</span>
           </span>
         </button>
-        <button onClick={handleLogout}>
+        <button type="button" onClick={handleLogout}>
           <LogOut size={12} style={{ verticalAlign: -2, marginRight: 6 }} />
           Logout
         </button>

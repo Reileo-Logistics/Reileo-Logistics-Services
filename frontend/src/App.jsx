@@ -109,13 +109,16 @@ function Layout() {
 
   return (
     <div className="app-layout">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div
+      <button
+        type="button"
         className={`sidebar-overlay${sidebarOpen ? ' sidebar-overlay-visible' : ''}`}
         onClick={() => setSidebarOpen(false)}
-        aria-hidden="true"
+        aria-label="Close navigation menu"
+        tabIndex={sidebarOpen ? 0 : -1}
       />
-      <main className="main-content">
+      <main className="main-content" id="main-content" tabIndex="-1">
         <button
           type="button"
           className="mobile-menu-btn"

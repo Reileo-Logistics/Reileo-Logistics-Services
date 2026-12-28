@@ -464,23 +464,36 @@ function ActionMenu({ booking, onOpen, onClose, isOpen, onView, onEdit, onApprov
   useEffect(() => {
     if (!isOpen) return;
     const click = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
+    const keydown = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('mousedown', click);
-    return () => document.removeEventListener('mousedown', click);
+    document.addEventListener('keydown', keydown);
+    return () => {
+      document.removeEventListener('mousedown', click);
+      document.removeEventListener('keydown', keydown);
+    };
   }, [isOpen, onClose]);
 
   return (
     <div className="action-menu" ref={ref}>
-      <button onClick={onOpen}><MoreHorizontal size={14} /> Select</button>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-label={`Actions for booking ${booking.booking_no}`}
+      >
+        <MoreHorizontal size={14} /> <span>Select</span>
+      </button>
       {isOpen && (
-        <div className="dropdown">
-          <button onClick={() => { onClose(); onView(booking); }}>
+        <div className="dropdown" role="menu">
+          <button type="button" role="menuitem" onClick={() => { onClose(); onView(booking); }}>
             <Eye size={12} style={{ marginRight: 6 }} /> View
           </button>
-          <button onClick={() => { onClose(); onEdit(booking); }}>
+          <button type="button" role="menuitem" onClick={() => { onClose(); onEdit(booking); }}>
             <Pencil size={12} style={{ marginRight: 6 }} /> Update
           </button>
           {booking.status_name === 'Under Review' && (
-            <button onClick={() => { onClose(); onDispatch(booking); }} style={{ color: '#059669' }}>
+            <button type="button" role="menuitem" onClick={() => { onClose(); onDispatch(booking); }} style={{ color: '#059669' }}>
               ✓ Dispatch
             </button>
           )}
@@ -490,16 +503,16 @@ function ActionMenu({ booking, onOpen, onClose, isOpen, onView, onEdit, onApprov
             </button>
           )} */}
           {booking.status_name === 'Dispatched' && (
-            <button onClick={() => { onClose(); onDeliver(booking); }} style={{ color: '#059669' }}>
+            <button type="button" role="menuitem" onClick={() => { onClose(); onDeliver(booking); }} style={{ color: '#059669' }}>
               ✓ Deliver
             </button>
           )}
           {booking.status_name === 'Delivered' && (
-            <button onClick={() => { onClose(); onComplete(booking); }} style={{ color: '#059669' }}>
+            <button type="button" role="menuitem" onClick={() => { onClose(); onComplete(booking); }} style={{ color: '#059669' }}>
               ✓ Complete
             </button>
           )}
-          <button className="danger" onClick={() => { onClose(); onCancel(booking); }}>
+          <button type="button" role="menuitem" className="danger" onClick={() => { onClose(); onCancel(booking); }}>
             <X size={12} style={{ marginRight: 6 }} /> Cancel
           </button>
         </div>
@@ -687,35 +700,65 @@ export default function BookingsList() {
   if (loading) return <div className="loading"><Loader2 className="animate-spin" size={20} /> Loading bookings…</div>;
 
   return (
-    <>
-      <div className="page-header">
+    <div className="booking-management-page">
+      <header className="page-header booking-management-header">
         <div>
           <div className="breadcrumb">Operations / Bookings</div>
           <h2>Bookings</h2>
-          <div style={{ color: '#6b7280', fontSize: 13 }}>
+          <div className="booking-management-subtitle">
             {filtered.length} of {total} total · {statuses.length} statuses
           </div>
         </div>
-        <div>
-          <button className="btn btn-primary" onClick={handleAdd}>
-            <Plus size={15} /> New Booking
-          </button>
+        <button className="btn btn-primary" type="button" onClick={handleAdd}>
+          <Plus size={15} /> New Booking
+        </button>
+      </header>
+
+      {toast && (
+        <div className="alert alert-success booking-management-toast" role="status" aria-live="polite">
+          {toast}
         </div>
-      </div>
+      )}
 
-      {toast && <div className="alert alert-success" style={{ marginBottom: 14 }}>{toast}</div>}
-
-      <div className="tabs">
-        {tabs.map(t => (
-          <button key={t.key} className={activeTab === t.key ? 'active' : ''} onClick={() => setActiveTab(t.key)}>
-            {t.label} <span style={{ opacity: 0.75, marginLeft: 4 }}>({t.count})</span>
+      <div className="booking-management-summary" aria-label="Booking status summary">
+        {[
+          ['All bookings', all.length, 'all'],
+          ['Under review', all.filter((row) => row.status_name === 'Under Review').length, 'Under Review'],
+          ['Dispatched', all.filter((row) => row.status_name === 'Dispatched').length, 'Dispatched'],
+          ['Delivered', all.filter((row) => row.status_name === 'Delivered').length, 'Delivered'],
+          ['Completed', all.filter((row) => row.status_name === 'Completed').length, 'Completed'],
+        ].map(([label, count, key]) => (
+          <button
+            type="button"
+            key={key}
+            className={`booking-summary-item${activeTab === key ? ' active' : ''}`}
+            onClick={() => setActiveTab(key)}
+            aria-pressed={activeTab === key}
+          >
+            <span>{label}</span>
+            <strong>{count}</strong>
           </button>
         ))}
       </div>
 
-      <div className="card">
+      {/* <div className="tabs booking-management-tabs" aria-label="Filter bookings by status">
+        {tabs.map(t => (
+          <button
+            key={t.key}
+            type="button"
+            className={activeTab === t.key ? 'active' : ''}
+            onClick={() => setActiveTab(t.key)}
+            aria-pressed={activeTab === t.key}
+          >
+            {t.label} <span className="booking-tab-count">({t.count})</span>
+          </button>
+        ))}
+      </div> */}
+
+      <div className="card booking-management-card">
         <div className="table-toolbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <label className="booking-search">
+            <span className="sr-only">Search bookings</span>
             <Search size={14} color="#6b7280" />
             <input
               type="text"
@@ -724,12 +767,17 @@ export default function BookingsList() {
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             />
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <select value={perPage} onChange={(e) => setPerPage(Number(e.target.value))}>
+          </label>
+          <label className="booking-page-size">
+            <span>Rows</span>
+            <select
+              value={perPage}
+              onChange={(e) => setPerPage(Number(e.target.value))}
+              aria-label="Bookings per page"
+            >
               {[10, 25, 50, 100].map(n => <option key={n} value={n}>{n} / page</option>)}
             </select>
-          </div>
+          </label>
         </div>
 
         <div className="table-wrap">
@@ -752,13 +800,18 @@ export default function BookingsList() {
             </thead>
             <tbody>
               {current.length === 0 && (
-                <tr><td colSpan={10} className="empty-row">No bookings match the current filters.</td></tr>
+                <tr><td colSpan={12} className="empty-row">
+                  <div className="booking-empty-state">
+                    <strong>No bookings found</strong>
+                    <span>Try another status or clear the search text.</span>
+                  </div>
+                </td></tr>
               )}
               {current.map(b => (
                 <tr key={b.booking_id}>
-                  <td data-label="Booking No" style={{ fontWeight: 600, color: '#2563eb' }}>{b.booking_no}</td>
-                  <td data-label="Delivery Date" style={{ whiteSpace: 'nowrap', color: '#6b7280' }}>
-                    {b.created_at ? new Date(b.created_at).toLocaleDateString() : '—'}
+                  <td data-label="Booking No" className="booking-number-cell">{b.booking_no}</td>
+                  <td data-label="Delivery Date" className="booking-date-cell">
+                    {b.delivery_date ? new Date(`${b.delivery_date}T00:00:00`).toLocaleDateString() : '—'}
                   </td>
                   <td data-label="Customer">{b.customer_name || '—'}</td>
                   <td data-label="Type">{b.booking_type || '—'}</td>
@@ -797,7 +850,7 @@ export default function BookingsList() {
           </table>
         </div>
 
-        <div className="pagination">
+        <div className="pagination" aria-label="Booking pagination">
           <div>
             Showing {current.length === 0 ? 0 : ((page - 1) * perPage + 1)} – {Math.min(page * perPage, filtered.length)} of {filtered.length}
           </div>
@@ -901,6 +954,6 @@ export default function BookingsList() {
           saving={completeSaving}
         />
       )}
-    </>
+    </div>
   );
 }
