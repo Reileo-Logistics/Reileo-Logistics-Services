@@ -48,10 +48,15 @@ const isActiveOption = (option) => {
   return status == null || String(status).trim().toLowerCase() === 'active';
 };
 
-const activeOptionsWithCurrent = (options, valueKey, currentValue) =>
+const isBookableVehicle = (vehicle) => {
+  const status = vehicle?.status ?? vehicle?.status_name;
+  return status == null || ['active', 'available'].includes(String(status).trim().toLowerCase());
+};
+
+const activeOptionsWithCurrent = (options, valueKey, currentValue, isEligible = isActiveOption) =>
   (Array.isArray(options) ? options : []).filter(
     (option) =>
-      isActiveOption(option) ||
+      isEligible(option) ||
       (currentValue !== '' &&
         currentValue !== null &&
         currentValue !== undefined &&
@@ -943,9 +948,9 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
     );
   };
 
-  const renderSelect = (path, options, valueKey, labelKey, placeholder, disabled = false, onChange = null) => {
+  const renderSelect = (path, options, valueKey, labelKey, placeholder, disabled = false, onChange = null, isEligible = isActiveOption) => {
     const v = path.split('.').reduce((o, k) => (o || {})[k], form) ?? '';
-    const safeOptions = activeOptionsWithCurrent(options, valueKey, v);
+    const safeOptions = activeOptionsWithCurrent(options, valueKey, v, isEligible);
 
     return (
       <select
@@ -966,7 +971,7 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
 
           return (
             <option key={optionKey} value={optionValue ?? ''}>
-              {o[labelKey]}{!isActiveOption(o) ? ' (Inactive — already assigned)' : ''}
+              {o[labelKey]}{!isEligible(o) ? ' (Inactive — already assigned)' : ''}
             </option>
           );
         })}
@@ -1122,7 +1127,7 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
 
     const vehicleOptions = lookupsData.vehicles.filter((vehicle) => {
       const isCurrentVehicle = String(vehicle.plate_no) === String(form.plate_no || '');
-      if (!isActiveOption(vehicle) && !isCurrentVehicle) return false;
+      if (!isBookableVehicle(vehicle) && !isCurrentVehicle) return false;
       if (isCurrentVehicle) return true;
 
       const matchesCommodity = !selectedCommodity || String(vehicle.commodity_type_id ?? '') === String(selectedCommodity);
@@ -1392,7 +1397,8 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
                     'plate_no',
                     '- Select Plate No. -',
                     false,
-                    handlePlateSelection
+                    handlePlateSelection,
+                    isBookableVehicle
                   )}
                 </Field>
                 <Field label="Vehicle Type" required error={errors.vehicle_type_id}>

@@ -257,7 +257,7 @@ export default function DeliveredModal({ isOpen, editBooking, onClose, onSaved, 
     if (!form.destination_id) errs.destination_id = 'Destination is required.';
     if (!form.client_rate || isNaN(Number(form.client_rate))) errs.client_rate = 'Client rate is required and must be a number.';
     if (!form.trips_number || isNaN(Number(form.trips_number))) errs.trips_number = 'No. of trips is required and must be a number.';
-    // setErrors(errs);
+    setErrors(errs);
     if (Object.keys(errs).length) {
       setToast({ type: 'error', msg: 'Please fill in all required fields.' });
       setTimeout(() => setToast({ type: '', msg: '' }), 4000);
@@ -499,15 +499,15 @@ export default function DeliveredModal({ isOpen, editBooking, onClose, onSaved, 
                 <Field label="Odometer Reading">
                   {renderInput('odometer', '', 'number')}
                 </Field>
-                <Field label="Farthest Destination" required error={errors.delivery_date}>
-                  {renderSelect('destination_id', lookupsData.destination, 'destination_id', 'destination', '- Select Destination -')}
+                <Field label="Farthest Destination" required error={errors.destination_id}>
+                  {renderSelect('destination_id', lookupsData.destination, 'destination_id', 'destination_name', '- Select Destination -')}
                 </Field>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14, marginBottom: 14 }}>
                 <Field label="Client Rate" required error={errors.client_rate}>
                   {renderInput('client_rate', 'e.g. 5', 'number')}
                 </Field>
-                <Field label="No. of Trips" required error={errors.delivery_date}>
+                <Field label="No. of Trips" required error={errors.trips_number}>
                   {renderInput('trips_number', 'e.g. 5', 'number')}
                 </Field>
                 <Field label="Total Amount">

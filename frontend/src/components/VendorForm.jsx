@@ -31,6 +31,8 @@ export default function VendorFormModal({ isOpen, onClose, onSaved, editVendor }
   const [activeTab, setActiveTab] = useState('vendor-info');
 
   const vendorCrud = useMemo(() => settingsCrud('vendors'), []);
+  const vendorTypeCrud = useMemo(() => settingsCrud('v_types'), []);
+  const taxTypeCrud = useMemo(() => settingsCrud('tax_types'), []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -38,8 +40,8 @@ export default function VendorFormModal({ isOpen, onClose, onSaved, editVendor }
     const loadLookups = async () => {
       try {
         const [vendorTypeRes, taxTypeRes] = await Promise.all([
-          fetch('/api/v_types.php', { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-          fetch('/api/tax_types.php', { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+          vendorTypeCrud.list(),
+          taxTypeCrud.list(),
         ]);
         setVendorTypes(Array.isArray(vendorTypeRes) ? vendorTypeRes : (vendorTypeRes?.data || []));
         setTaxTypes(Array.isArray(taxTypeRes) ? taxTypeRes : (taxTypeRes?.data || []));
@@ -76,7 +78,7 @@ export default function VendorFormModal({ isOpen, onClose, onSaved, editVendor }
     setActiveTab('vendor-info');
     setErrors({});
     setToast({ type: '', msg: '' });
-  }, [editVendor, isOpen]);
+  }, [editVendor, isOpen, taxTypeCrud, vendorTypeCrud]);
 
   const update = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));

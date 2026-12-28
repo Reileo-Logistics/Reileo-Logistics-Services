@@ -1082,7 +1082,7 @@ export default function VehiclesFormModal({ isOpen, onClose, onSaved, editVehicl
                   {renderInput('late_renewal_date', '', 'date')}
                 </Field>
                 <Field label="Registration Type">
-                  {renderSelect('registration_type', [{ value: 'For hire', label: 'For hire' }, { value: 'Private', label: 'Private' }], 'value', 'label', '- Select Registration Type -')}
+                  {renderSelect('registration_type', [{ value: 'For Hire', label: 'For Hire' }, { value: 'Private', label: 'Private' }], 'value', 'label', '- Select Registration Type -')}
                 </Field>
                 <Field label="Registration Date">
                   {renderInput('registration_date', '', 'date')}

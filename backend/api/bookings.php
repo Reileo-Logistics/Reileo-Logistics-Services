@@ -314,6 +314,7 @@
                         ];
                     }
                     $row['destinations'] = $destinations;
+                    $row['booking_destinations'] = $destinations;
                     $row['destination_ids'] = array_column($destinations, 'destination_id');
                     if ($destinations) {
                         $row['destination_id'] = $destinations[0]['destination_id'];
