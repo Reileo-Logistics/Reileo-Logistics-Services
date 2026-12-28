@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Loader2, Save } from 'lucide-react';
-import { personnelCrud, lookups } from '../services/api.js';
+import { personnelCrud, lookups, settingsCrud } from '../services/api.js';
 
 const TABS = [
   { key: 'info',      label: 'Personnel Information' },
@@ -85,8 +85,7 @@ export default function PersonnelFormModal({ isOpen, onClose, onSaved, editPerso
   const loadLookups = async () => {
     try {
       const [types, depots, vendors, dlCodes] = await Promise.all([
-        fetch('/api/p_types.php', { credentials: 'include' })
-          .then(r => r.ok ? r.json() : []).catch(() => []),
+        settingsCrud('p_types').list().catch(() => []),
         lookups.depots ? lookups.depots().catch(() => []) : Promise.resolve([]),
         lookups.vendors ? lookups.vendors().catch(() => []) : Promise.resolve([]),
         lookups.dl_codes ? lookups.dl_codes().catch(() => []) : Promise.resolve([]),

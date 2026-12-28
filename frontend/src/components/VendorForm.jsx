@@ -38,8 +38,8 @@ export default function VendorFormModal({ isOpen, onClose, onSaved, editVendor }
     const loadLookups = async () => {
       try {
         const [vendorTypeRes, taxTypeRes] = await Promise.all([
-          fetch('/api/v_types.php', { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-          fetch('/api/tax_types.php', { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+          settingsCrud('v_types').list().catch(() => []),
+          settingsCrud('tax_types').list().catch(() => []),
         ]);
         setVendorTypes(Array.isArray(vendorTypeRes) ? vendorTypeRes : (vendorTypeRes?.data || []));
         setTaxTypes(Array.isArray(taxTypeRes) ? taxTypeRes : (taxTypeRes?.data || []));
