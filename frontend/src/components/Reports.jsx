@@ -258,7 +258,7 @@ function hasBookingFilters(filters) {
 function matchesBookingStatus(row, status) {
   if (status === 'all') return true;
   if (status === 'aging') {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date().toLocaleDateString('en-CA');
     return row.delivery_date && row.delivery_date < today
       && !['Completed', 'Cancelled', 'Declined'].includes(row.status_name);
   }

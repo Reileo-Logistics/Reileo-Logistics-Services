@@ -42,7 +42,7 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
     // Under Review
     delivery_date: '',
     plate_no: '',
-    delivered_datetime: '',
+    dispatch_datetime: '',
     fuel_po: '',
     odometer: '',
     travel_fund: '',
@@ -85,14 +85,16 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
     bookingUnderReviewCrud.get(editBooking.booking_id)
       .then((booking) => {
         if (cancelled) return;
-        const deliveredDatetime = booking.delivered_datetime
-          ? String(booking.delivered_datetime).replace(' ', 'T').slice(0, 16)
+        const dispatchValue = booking.dispatch_datetime
+          || (booking.status_name === 'Dispatched' ? booking.delivered_datetime : '');
+        const dispatchDatetime = dispatchValue
+          ? String(dispatchValue).replace(' ', 'T').slice(0, 16)
           : '';
         setForm({
           ...blankForm,
           delivery_date: booking.delivery_date ?? '',
           plate_no: booking.plate_no ?? '',
-          delivery_datetime: deliveredDatetime,
+          dispatch_datetime: dispatchDatetime,
           fuel_po: booking.fuel_po ?? '',
           odometer: booking.odometer ?? '',
           travel_fund: booking.travel_fund ?? '',
@@ -129,7 +131,7 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
     const errs = {};
     if (!form.delivery_date.trim()) errs.delivery_date = 'Delivery date is required.';
     if (!form.plate_no.trim()) errs.plate_no = 'Vehicle number is required.';
-    if (!form.delivery_datetime.trim()) errs.delivery_datetime = 'Start/Dispatch date time is required.';
+    if (!form.dispatch_datetime.trim()) errs.dispatch_datetime = 'Start/Dispatch date time is required.';
     if (!form.travel_fund.trim()) errs.travel_fund = 'Travel fund is required.';
     setErrors(errs);
     if (Object.keys(errs).length) {
@@ -150,7 +152,7 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
         underreview: {
           delivery_date: form.delivery_date.trim() || null,
           plate_no: form.plate_no.trim() || null,
-          delivery_datetime: form.delivery_datetime.trim() || null,
+          dispatch_datetime: form.dispatch_datetime.trim() || null,
           fuel_po: form.fuel_po.trim() || null,
           odometer: form.odometer ? Number(form.odometer) : null,
           travel_fund: form.travel_fund ? Number(form.travel_fund) : null,
@@ -289,8 +291,8 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
                   )}
                 </Field>
                 <hr style={{ gridColumn: '1 / -1', border: 'none', borderTop: '1px solid #e5e7eb', margin: '12px 0' }} />
-                <Field label="Start/Dispatch Date Time" required error={errors.delivery_datetime}>
-                  {renderInput('delivery_datetime', '', 'datetime-local')}
+                <Field label="Start/Dispatch Date Time" required error={errors.dispatch_datetime}>
+                  {renderInput('dispatch_datetime', '', 'datetime-local')}
                 </Field>
                 <Field label="Fuel P.O.">
                   {renderInput('fuel_po', 'e.g. CL-12345' )}

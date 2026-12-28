@@ -162,6 +162,7 @@ switch ($method) {
         $address        = trim($input['address']         ?? '');
         $contact_number = trim($input['contact_number']  ?? '');
         $emailVal       = trim($input['email']           ?? '');
+        $birthdate      = trim($input['birthdate']       ?? '') ?: null;
         if ($birthdate === '' || $birthdate === '0000-00-00') $birthdate = null;
         $gender         = $input['gender']               ?? null;
         $status         = trim($input['status']          ?? 'Active');
@@ -188,6 +189,8 @@ switch ($method) {
         $vendor_id         = !empty($employment['vendor_id'])       ? (int)$employment['vendor_id']       : null;
         $depot_id          = (int)($employment['depot_id']          ?? 0);
         $employee_id_number= trim($employment['employee_id_number'] ?? '');
+        $date_started       = trim($employment['date_started'] ?? '') ?: null;
+        $date_of_separation = trim($employment['date_of_separation'] ?? '') ?: null;
         if ($date_started === '' || $date_started === '0000-00-00') $date_started = null;
         if ($date_of_separation === '' || $date_of_separation === '0000-00-00') $date_of_separation = null;
         $reason_of_separation = trim($employment['reason_of_separation'] ?? '');
@@ -330,6 +333,7 @@ switch ($method) {
         $address        = trim($input['address']         ?? '');
         $contact_number = trim($input['contact_number']  ?? '');
         $emailVal       = trim($input['email']           ?? '');
+        $birthdate      = trim($input['birthdate']       ?? '') ?: null;
         if ($birthdate === '' || $birthdate === '0000-00-00') $birthdate = null;
         $gender         = $input['gender']               ?? null;
         $status         = trim($input['status']          ?? 'Active');
@@ -356,6 +360,8 @@ switch ($method) {
         $vendor_id         = !empty($employment['vendor_id'])       ? (int)$employment['vendor_id']       : null;
         $depot_id          = (int)($employment['depot_id']          ?? 0);
         $employee_id_number= trim($employment['employee_id_number'] ?? '');
+        $date_started       = trim($employment['date_started'] ?? '') ?: null;
+        $date_of_separation = trim($employment['date_of_separation'] ?? '') ?: null;
         if ($date_started === '' || $date_started === '0000-00-00') $date_started = null;
         if ($date_of_separation === '' || $date_of_separation === '0000-00-00') $date_of_separation = null;
         $reason_of_separation = trim($employment['reason_of_separation'] ?? '');

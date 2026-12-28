@@ -188,6 +188,7 @@ CREATE TABLE `bookings` (
   `customer_id` int(11) NOT NULL,
   `booking_type_id` int(11) NOT NULL,
   `delivery_date` date DEFAULT NULL,
+  `dispatch_datetime` datetime DEFAULT NULL,
   `delivered_datetime` datetime DEFAULT NULL,
   `received_datetime` datetime DEFAULT NULL,
   `depot_id` int(11) NOT NULL,

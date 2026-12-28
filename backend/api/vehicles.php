@@ -348,31 +348,31 @@ switch ($method) {
         $transmission = trim((string)($vehicle_specifications['transmission'] ?? '')) ?: null;
         
         // vehicle_regist_compli
-        $or_date = trim($vehicle_regist_compli['or_date'] ?? null);
+        $or_date = trim($vehicle_regist_compli['or_date'] ?? '') ?: null;
         $or_number = trim($vehicle_regist_compli['or_number'] ?? null);
-        $cr_date = trim($vehicle_regist_compli['cr_date'] ?? null);
+        $cr_date = trim($vehicle_regist_compli['cr_date'] ?? '') ?: null;
         $cr_number = trim($vehicle_regist_compli['cr_number'] ?? null);
         $ltfrb_case_no = trim($vehicle_regist_compli['ltfrb_case_no'] ?? null);
-        $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? null);
+        $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? '') ?: null;
         $mv_file_no = trim($vehicle_regist_compli['mv_file_no'] ?? null);
-        $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? null);
-        $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? null);
+        $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? '') ?: null;
+        $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? '') ?: null;
         $registration_type = trim((string)($vehicle_regist_compli['registration_type'] ?? '')) ?: null;
-        $registration_date = trim($vehicle_regist_compli['registration_date'] ?? null);
+        $registration_date = trim($vehicle_regist_compli['registration_date'] ?? '') ?: null;
         $rfid_type = trim((string)($vehicle_regist_compli['rfid_type'] ?? '')) ?: null;
         $rfid_account_no = trim($vehicle_regist_compli['rfid_account_no'] ?? null);
 
         // vehicle_insurance
         $insurance_provider = trim($vehicle_insurance['insurance_provider'] ?? null);
         $insurance_policy_no = trim($vehicle_insurance['insurance_policy_no'] ?? null);
-        $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? null);
+        $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? '') ?: null;
         $inland_marine_policy_no = trim($vehicle_insurance['inland_marine_policy_no'] ?? null);
-        $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? null);
+        $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? '') ?: null;
         
         // vehicle_acquisition
-        $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? null);
+        $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? '') ?: null;
         $acquisition_price = trim($vehicle_acquisition['acquisition_price'] ?? null);
-        $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? null);
+        $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? '') ?: null;
         $breakdown_remarks = trim($vehicle_acquisition['breakdown_remarks'] ?? null);
         $remarks = trim($vehicle_acquisition['remarks'] ?? null);
 
@@ -668,31 +668,31 @@ switch ($method) {
             $transmission = trim((string)($vehicle_specifications['transmission'] ?? '')) ?: null;
             
             // vehicle_regist_compli
-            $or_date = trim($vehicle_regist_compli['or_date'] ?? '');
+            $or_date = trim($vehicle_regist_compli['or_date'] ?? '') ?: null;
             $or_number = trim($vehicle_regist_compli['or_number'] ?? '');
-            $cr_date = trim($vehicle_regist_compli['cr_date'] ?? '');
+            $cr_date = trim($vehicle_regist_compli['cr_date'] ?? '') ?: null;
             $cr_number = trim($vehicle_regist_compli['cr_number'] ?? '');
             $ltfrb_case_no = trim($vehicle_regist_compli['ltfrb_case_no'] ?? '');
-            $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? '');
+            $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? '') ?: null;
             $mv_file_no = trim($vehicle_regist_compli['mv_file_no'] ?? '');
-            $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? '');
-            $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? '');
+            $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? '') ?: null;
+            $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? '') ?: null;
             $registration_type = trim((string)($vehicle_regist_compli['registration_type'] ?? '')) ?: null;
-            $registration_date = trim($vehicle_regist_compli['registration_date'] ?? '');
+            $registration_date = trim($vehicle_regist_compli['registration_date'] ?? '') ?: null;
             $rfid_type = trim((string)($vehicle_regist_compli['rfid_type'] ?? '')) ?: null;
             $rfid_account_no = trim($vehicle_regist_compli['rfid_account_no'] ?? '');
 
             // vehicle_insurance
             $insurance_provider = trim($vehicle_insurance['insurance_provider'] ?? '');
             $insurance_policy_no = trim($vehicle_insurance['insurance_policy_no'] ?? '');
-            $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? '');
+            $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? '') ?: null;
             $inland_marine_policy_no = trim($vehicle_insurance['inland_marine_policy_no'] ?? '');
-            $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? '');
+            $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? '') ?: null;
             
             // vehicle_acquisition
-            $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? '');
+            $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? '') ?: null;
             $acquisition_price = trim($vehicle_acquisition['acquisition_price'] ?? '');
-            $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? '');
+            $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? '') ?: null;
             $breakdown_remarks = trim($vehicle_acquisition['breakdown_remarks'] ?? '');
             $remarks = trim($vehicle_acquisition['remarks'] ?? '');
 

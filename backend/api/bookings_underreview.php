@@ -73,6 +73,7 @@ function detailSql(
                     b.booking_id,
                     b.booking_no,
                     b.delivery_date,
+                    b.dispatch_datetime,
                     b.delivered_datetime,
                     bv.vehicle_id AS vehicle_id,
                     COALESCE(NULLIF(bv.plate_no, ''), v.plate_no) AS plate_no,
@@ -140,7 +141,15 @@ switch ($method) {
             // Under Review
             $delivery_date = trim($underreview['delivery_date'] ?? '');
             $plate_no = trim($underreview['plate_no'] ?? '');
-            $delivery_datetime = trim($underreview['delivery_datetime'] ?? '');
+            $dispatch_datetime = trim((string)($underreview['dispatch_datetime'] ?? ''));
+            if ($dispatch_datetime !== '') {
+                $dispatch_datetime = str_replace('T', ' ', $dispatch_datetime);
+                if (strlen($dispatch_datetime) === 16) {
+                    $dispatch_datetime .= ':00';
+                }
+            } else {
+                $dispatch_datetime = null;
+            }
             $fuel_po = trim((string)($underreview['fuel_po'] ?? ''));
             $fuel_po = $fuel_po !== '' ? $fuel_po : null;
             $odometer = ($underreview['odometer'] ?? '') !== ''
@@ -167,11 +176,11 @@ switch ($method) {
 
                 $stmtB = $db->prepare(
                     "UPDATE `{$tblBookings}` SET
-                        delivered_datetime = ?, status_id = ?
+                        dispatch_datetime = ?, status_id = ?
                     WHERE booking_id = ?"
                 );
                 $stmtB->execute([
-                    $delivery_datetime ?: null, $dispatchStatusId, $id
+                    $dispatch_datetime, $dispatchStatusId, $id
                 ]);
 
             
