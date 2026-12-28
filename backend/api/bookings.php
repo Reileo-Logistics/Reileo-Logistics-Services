@@ -118,6 +118,9 @@
                         b.booking_type_id,
                         bt.book_type,
                         b.delivery_date,
+                        b.dispatch_datetime,
+                        b.delivered_datetime,
+                        b.received_datetime,
                         f.fuel,
                         b.origin_id,
                         o.origin_name,
@@ -172,6 +175,9 @@
                         b.booking_type_id,
                         bt.book_type,
                         b.delivery_date,
+                        b.dispatch_datetime,
+                        b.delivered_datetime,
+                        b.received_datetime,
                         b.depot_id,
                         d.depot_name,
                         b.commodity_type_id,
@@ -822,6 +828,21 @@
                 $customer_id = (int)($booking_info['customer_id'] ?? NULL);
                 $booking_type_id = (int)($booking_info['booking_type_id'] ?? NULL);
                 $delivery_date = trim($booking_info['delivery_date'] ?? '');
+                $normalizeDateTime = static function ($value) {
+                    $value = trim((string)($value ?? ''));
+                    if ($value === '') {
+                        return null;
+                    }
+
+                    $value = str_replace('T', ' ', $value);
+                    return strlen($value) === 16 ? $value . ':00' : $value;
+                };
+                $dateTimeUpdates = [];
+                foreach (['dispatch_datetime', 'delivered_datetime', 'received_datetime'] as $field) {
+                    if (array_key_exists($field, $booking_info)) {
+                        $dateTimeUpdates[$field] = $normalizeDateTime($booking_info[$field]);
+                    }
+                }
                 $depot_id = (int)($booking_info['depot_id'] ?? NULL);
                 $commodity_type_id = (int)($booking_info['commodity_type_id'] ?? NULL);
                 $route_code = trim($booking_info['route_code'] ?? '');
@@ -907,18 +928,36 @@
                 try {
                     $db->beginTransaction();
 
-                $stmtB = $db->prepare(
-                    "UPDATE `{$tblBookings}` SET
-                        customer_id = ?, booking_type_id = ?, delivery_date = ?, depot_id = ?,
-                        commodity_type_id = ?, route_code = ?, trips_number = ?, drops_number = ?,
-                        origin_id = ?, destination_id = ?, updated_by = ?
-                    WHERE booking_id = ?"
-                );
-                $stmtB->execute([
+                $bookingSets = [
+                    'customer_id = ?',
+                    'booking_type_id = ?',
+                    'delivery_date = ?',
+                    'depot_id = ?',
+                    'commodity_type_id = ?',
+                    'route_code = ?',
+                    'trips_number = ?',
+                    'drops_number = ?',
+                    'origin_id = ?',
+                    'destination_id = ?',
+                ];
+                $bookingParams = [
                     $customer_id, $booking_type_id, $delivery_date ?: null, $depot_id,
                     $commodity_type_id, $route_code ?: null, $trips_number, $drops_number,
-                    $origin_id, $destination_id, (int)$currentUser['user_id'], $id,
-                ]);
+                    $origin_id, $destination_id,
+                ];
+                foreach ($dateTimeUpdates as $field => $value) {
+                    $bookingSets[] = "`{$field}` = ?";
+                    $bookingParams[] = $value;
+                }
+                $bookingSets[] = 'updated_by = ?';
+                $bookingParams[] = (int)$currentUser['user_id'];
+                $bookingParams[] = $id;
+
+                $stmtB = $db->prepare(
+                    "UPDATE `{$tblBookings}` SET " . implode(', ', $bookingSets) . "
+                    WHERE booking_id = ?"
+                );
+                $stmtB->execute($bookingParams);
 
                 $stmtDeleteDestinations = $db->prepare(
                     "DELETE FROM `{$tblBDestination}` WHERE booking_id = ?"

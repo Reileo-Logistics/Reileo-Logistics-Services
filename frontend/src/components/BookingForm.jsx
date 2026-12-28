@@ -43,6 +43,9 @@ const nullableNumber = (value) =>
     ? null
     : Number(value);
 
+const normalizeDateTimeLocal = (value) =>
+  value ? String(value).replace(' ', 'T').slice(0, 16) : '';
+
 const isActiveOption = (option) => {
   const status = option?.status ?? option?.status_name;
   return status == null || String(status).trim().toLowerCase() === 'active';
@@ -150,6 +153,9 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
     customer_id: '',
     booking_type_id: '',
     delivery_date: '',
+    dispatch_datetime: '',
+    delivered_datetime: '',
+    received_datetime: '',
     depot_id: '',
     commodity_type_id: '',
     route_code: '',
@@ -351,6 +357,9 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
             customer_id: editBooking.customer_id ?? '',
             booking_type_id: editBooking.booking_type_id ?? '',
             delivery_date: editBooking.delivery_date ?? '',
+            dispatch_datetime: normalizeDateTimeLocal(editBooking.dispatch_datetime),
+            delivered_datetime: normalizeDateTimeLocal(editBooking.delivered_datetime),
+            received_datetime: normalizeDateTimeLocal(editBooking.received_datetime),
             depot_id: editBooking.depot_id ?? '',
             commodity_type_id: editBooking.commodity_type_id ?? '',
             route_code: editBooking.route_code ?? '',
@@ -456,6 +465,9 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
               customer_id: full.customer_id ?? '',
               booking_type_id: full.booking_type_id ?? '',
               delivery_date: full.delivery_date ?? '',
+              dispatch_datetime: normalizeDateTimeLocal(full.dispatch_datetime),
+              delivered_datetime: normalizeDateTimeLocal(full.delivered_datetime),
+              received_datetime: normalizeDateTimeLocal(full.received_datetime),
               depot_id: full.depot_id ?? '',
               commodity_type_id: full.commodity_type_id ?? '',
               route_code: full.route_code ?? '',
@@ -755,6 +767,15 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
           customer_id: form.customer_id ? Number(form.customer_id) : null,
           booking_type_id: form.booking_type_id ? Number(form.booking_type_id) : null,
           delivery_date: form.delivery_date.trim() || null,
+          ...(showDispatchDateTime
+            ? { dispatch_datetime: form.dispatch_datetime.trim() || null }
+            : {}),
+          ...(showDeliveredDateTimes
+            ? {
+                delivered_datetime: form.delivered_datetime.trim() || null,
+                received_datetime: form.received_datetime.trim() || null,
+              }
+            : {}),
           depot_id: form.depot_id ? Number(form.depot_id) : null,
           commodity_type_id: form.commodity_type_id ? Number(form.commodity_type_id) : null,
           route_code: form.route_code.trim() || null,
@@ -911,6 +932,10 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
   const fuelTripStatuses = ['Dispatched', 'Delivered', 'Completed'];
   const expenses = ['Delivered', 'Completed'];
   const pricingdetail = ['Delivered', 'Completed'];
+  const showDispatchDateTime = Boolean(editBooking)
+    && ['Dispatched', 'Delivered', 'Completed'].includes(editBooking.status_name);
+  const showDeliveredDateTimes = Boolean(editBooking)
+    && ['Delivered', 'Completed'].includes(editBooking.status_name);
   const visibleTabs = TABS.filter(tab => {
     if (tab.key === 'fueltripallowance') {
       return Boolean(editBooking) && fuelTripStatuses.includes(editBooking.status_name);
@@ -994,6 +1019,9 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
   };
 
   const setPersonnelSource = (role, source) => {
+    if (form[`${role}_source`] !== source) {
+      setField(`${role}_id`, '');
+    }
     setField(`${role}_source`, source);
     if (source === 'direct') {
       setField(`${role}_vendor_id`, '');
@@ -1002,6 +1030,7 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
 
   const renderPersonnelField = (role, label) => {
     const source = form[`${role}_source`] || 'direct';
+    const selectedVendorId = form[`${role}_vendor_id`] || '';
     const driverIncluded = role === 'helper1'
       ? Boolean(form.driver_included_h1)
       : role === 'helper2'
@@ -1012,6 +1041,11 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
       const hasVendor = person.vendor_id !== null && person.vendor_id !== undefined && person.vendor_id !== '' && String(person.vendor_id) !== '0';
       const isCurrentAssignment =
         String(person.personnel_id) === String(form[`${role}_id`] || '');
+      const matchesSelectedVendor =
+        !selectedVendorId || String(person.vendor_id ?? '') === String(selectedVendorId);
+
+      if (source === 'outsource' && (!hasVendor || !matchesSelectedVendor)) return false;
+      if (source === 'direct' && hasVendor) return false;
       if (!isActiveOption(person) && !isCurrentAssignment) return false;
       if (isCurrentAssignment) return true;
 
@@ -1019,14 +1053,14 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
         if (source === 'direct') {
           return personnelType.includes('driver') && !hasVendor;
         }
-        return personnelType.includes('driver') && hasVendor;
+        return personnelType.includes('driver') && hasVendor && matchesSelectedVendor;
       }
 
       if (source === 'direct') {
         return !hasVendor && (driverIncluded || !personnelType.includes('driver'));
       }
 
-      return hasVendor && (driverIncluded || !personnelType.includes('driver'));
+      return hasVendor && matchesSelectedVendor && (driverIncluded || !personnelType.includes('driver'));
     });
 
     const handlePersonnelSelection = (e) => {
@@ -1036,6 +1070,18 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
       setField(`${role}_id`, selectedId);
       if (matchedPerson) {
         setField(`${role}_vendor_id`, matchedPerson.vendor_id ?? '');
+      }
+    };
+
+    const handleVendorSelection = (e) => {
+      const vendorId = e.target.value;
+      const selectedPerson = lookupsData.personnel.find(
+        (person) => String(person.personnel_id) === String(form[`${role}_id`] || '')
+      );
+
+      setField(`${role}_vendor_id`, vendorId);
+      if (selectedPerson && String(selectedPerson.vendor_id ?? '') !== String(vendorId)) {
+        setField(`${role}_id`, '');
       }
     };
 
@@ -1063,7 +1109,15 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
         </div>
         {source === 'outsource' && (
           <Field label="Outsourced Vendor">
-            {renderSelect(`${role}_vendor_id`, lookupsData.vendors, 'vendor_id', 'vendor_name', '- Select Vendor -')}
+            {renderSelect(
+              `${role}_vendor_id`,
+              lookupsData.vendors,
+              'vendor_id',
+              'vendor_name',
+              '- Select Vendor -',
+              false,
+              handleVendorSelection
+            )}
           </Field>
         )}
         {renderSelect(`${role}_id`, personnelOptions, 'personnel_id', 'full_name', `- Select ${label} -`, false, handlePersonnelSelection)}
@@ -1125,24 +1179,58 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
       return ((grossCents - advanceCents) / 100).toFixed(2);
     };
 
+    const isUnmarkedCommodity = (vehicle) => {
+      const id = String(vehicle.commodity_type_id ?? '').trim();
+      return id === '' || id === '0' || id === 'null' || id === 'undefined';
+    };
+
+    const matchesVehicleConstraints = (
+      vehicle,
+      commodityId = selectedCommodity,
+      vendorId = selectedVendor,
+      requiresVendor = companyOwned
+    ) => {
+      if (
+        commodityId &&
+        !isUnmarkedCommodity(vehicle) &&
+        String(vehicle.commodity_type_id).trim() !== String(commodityId)
+      ) {
+        return false;
+      }
+
+      if (!requiresVendor) return true;
+
+      const vehicleVendorId = vehicle.vendor_id;
+      const hasVendor = vehicleVendorId !== null
+        && vehicleVendorId !== undefined
+        && vehicleVendorId !== ''
+        && String(vehicleVendorId) !== '0';
+      return hasVendor && (!vendorId || String(vehicleVendorId) === String(vendorId));
+    };
+
     const vehicleOptions = lookupsData.vehicles.filter((vehicle) => {
       const isCurrentVehicle = String(vehicle.plate_no) === String(form.plate_no || '');
       if (!isBookableVehicle(vehicle) && !isCurrentVehicle) return false;
-      if (isCurrentVehicle) return true;
 
-      const matchesCommodity = !selectedCommodity || String(vehicle.commodity_type_id ?? '') === String(selectedCommodity);
-      const vendorId = vehicle.vendor_id;
-      const hasVendor = vendorId !== null && vendorId !== undefined && vendorId !== '' && String(vendorId) !== '0';
-
-      if (companyOwned) {
-        if (!selectedVendor) {
-          return matchesCommodity && hasVendor;
-        }
-        return matchesCommodity && String(vendorId) === String(selectedVendor);
-      }
-
-      return matchesCommodity;
+      return matchesVehicleConstraints(vehicle);
     });
+    const selectedCommodityId = String(selectedCommodity ?? '').trim();
+    const markedVehicles = vehicleOptions.filter(
+      (vehicle) =>
+        !isUnmarkedCommodity(vehicle) &&
+        String(vehicle.commodity_type_id ?? '').trim() === selectedCommodityId
+    );
+    const unmarkedVehicles = vehicleOptions.filter(isUnmarkedCommodity);
+
+    const getSelectedVehicle = () => lookupsData.vehicles.find((vehicle) =>
+      (form.vehicle_id && String(vehicle.vehicle_id) === String(form.vehicle_id)) ||
+      (form.plate_no && String(vehicle.plate_no) === String(form.plate_no))
+    );
+    const clearVehicleSelection = () => {
+      setField('plate_no', '');
+      setField('vehicle_id', '');
+      setField('vehicle_type_id', '');
+    };
 
     const handlePlateSelection = (e) => {
       const plateNo = e.target.value;
@@ -1151,18 +1239,28 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
       setField('plate_no', plateNo);
       setField('vehicle_id', matchedVehicle ? (matchedVehicle.vehicle_id ?? '') : '');
       setField('vehicle_type_id', matchedVehicle ? (matchedVehicle.vehicle_type_id ?? '') : '');
+      if (companyOwned) {
+        setField('vendor_id', matchedVehicle ? (matchedVehicle.vendor_id ?? '') : '');
+      }
     };
 
     const handleCommoditySelection = (e) => {
       const nextCommodity = e.target.value;
       setField('commodity_type_id', nextCommodity);
 
-      const currentPlate = form.plate_no;
-      const plateStillValid = !nextCommodity || vehicleOptions.some((vehicle) => vehicle.plate_no === currentPlate);
-      if (!plateStillValid) {
-        setField('plate_no', '');
-        setField('vehicle_id', '');
-        setField('vehicle_type_id', '');
+      const selectedVehicle = getSelectedVehicle();
+      if (selectedVehicle && !matchesVehicleConstraints(selectedVehicle, nextCommodity)) {
+        clearVehicleSelection();
+      }
+    };
+
+    const handleVendorSelection = (e) => {
+      const nextVendor = e.target.value;
+      setField('vendor_id', nextVendor);
+
+      const selectedVehicle = getSelectedVehicle();
+      if (selectedVehicle && !matchesVehicleConstraints(selectedVehicle, selectedCommodity, nextVendor)) {
+        clearVehicleSelection();
       }
     };
 
@@ -1184,6 +1282,21 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
                 <Field label="Delivery Date" required error={errors.delivery_date}>
                   {renderInput('delivery_date', '', 'date')}
                 </Field>
+                {showDispatchDateTime && (
+                  <Field label="Start/Dispatch Date & Time" required error={errors.dispatch_datetime}>
+                    {renderInput('dispatch_datetime', '', 'datetime-local')}
+                  </Field>
+                )}
+                {showDeliveredDateTimes && (
+                  <>
+                    <Field label="Delivered Date & Time" required error={errors.delivered_datetime}>
+                      {renderInput('delivered_datetime', '', 'datetime-local')}
+                    </Field>
+                    <Field label="Received Date & Time" required error={errors.received_datetime}>
+                      {renderInput('received_datetime', '', 'datetime-local')}
+                    </Field>
+                  </>
+                )}
                 <Field label="Depot"  required error={errors.depot_id}>
                   {renderSelect('depot_id', lookupsData.depots, 'depot_id', 'depot_name', '- Select Depot -')}
                 </Field>
@@ -1390,16 +1503,38 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
               </legend>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
                 <Field label="Plate No."  required error={errors.plate_no}>
-                  {renderSelect(
-                    'plate_no',
-                    vehicleOptions,
-                    'plate_no',
-                    'plate_no',
-                    '- Select Plate No. -',
-                    false,
-                    handlePlateSelection,
-                    isBookableVehicle
-                  )}
+                  <select
+                    disabled={viewOnly}
+                    style={viewOnly ? readOnlyStyle : inputStyle}
+                    value={form.plate_no ?? ''}
+                    onChange={handlePlateSelection}
+                  >
+                    <option value="">- Select Plate No. -</option>
+                    {selectedCommodity ? (
+                      <>
+                        <optgroup label="Selected Commodity">
+                          {markedVehicles.map((vehicle) => (
+                            <option key={vehicle.vehicle_id} value={vehicle.plate_no}>
+                              {vehicle.plate_no}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="---UNMARKED COMMODITY---">
+                          {unmarkedVehicles.map((vehicle) => (
+                            <option key={vehicle.vehicle_id} value={vehicle.plate_no}>
+                              {vehicle.plate_no}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </>
+                    ) : (
+                      vehicleOptions.map((vehicle) => (
+                        <option key={vehicle.vehicle_id} value={vehicle.plate_no}>
+                          {vehicle.plate_no}
+                        </option>
+                      ))
+                    )}
+                  </select>
                 </Field>
                 <Field label="Vehicle Type" required error={errors.vehicle_type_id}>
                   {renderSelect('vehicle_type_id', lookupsData.vh_types, 'vehicle_type_id', 'vehicle_type', '- Select Vehicle Type -')}
@@ -1419,6 +1554,16 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
 
                       if (!checked) {
                         setField('vendor_id', '');
+                      } else {
+                        const selectedVehicle = getSelectedVehicle();
+                        if (selectedVehicle && !matchesVehicleConstraints(
+                          selectedVehicle,
+                          selectedCommodity,
+                          selectedVendor,
+                          true
+                        )) {
+                          clearVehicleSelection();
+                        }
                       }
                     }}
                   />
@@ -1431,7 +1576,9 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
                       lookupsData.vendors,
                       'vendor_id',
                       'vendor_name',
-                      '- Select Vendor -'
+                      '- Select Vendor -',
+                      false,
+                      handleVendorSelection
                     )}
                   </Field>
                 )}
