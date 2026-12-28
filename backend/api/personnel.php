@@ -162,7 +162,7 @@ switch ($method) {
         $address        = trim($input['address']         ?? '');
         $contact_number = trim($input['contact_number']  ?? '');
         $emailVal       = trim($input['email']           ?? '');
-        $birthdate      = trim($input['birthdate']       ?: null);
+        if ($birthdate === '' || $birthdate === '0000-00-00') $birthdate = null;
         $gender         = $input['gender']               ?? null;
         $status         = trim($input['status']          ?? 'Active');
 
@@ -188,8 +188,8 @@ switch ($method) {
         $vendor_id         = !empty($employment['vendor_id'])       ? (int)$employment['vendor_id']       : null;
         $depot_id          = (int)($employment['depot_id']          ?? 0);
         $employee_id_number= trim($employment['employee_id_number'] ?? '');
-        $date_started      = trim($employment['date_started']       ?: null);
-        $date_of_separation= trim($employment['date_of_separation'] ?: null);
+        if ($date_started === '' || $date_started === '0000-00-00') $date_started = null;
+        if ($date_of_separation === '' || $date_of_separation === '0000-00-00') $date_of_separation = null;
         $reason_of_separation = trim($employment['reason_of_separation'] ?? '');
         $bank_account      = trim($employment['bank_account']       ?? '');
         $daily_rate        = isset($employment['daily_rate'])       ? (float)$employment['daily_rate']      : 0;
@@ -330,7 +330,7 @@ switch ($method) {
         $address        = trim($input['address']         ?? '');
         $contact_number = trim($input['contact_number']  ?? '');
         $emailVal       = trim($input['email']           ?? '');
-        $birthdate      = trim($input['birthdate']       ?: null);
+        if ($birthdate === '' || $birthdate === '0000-00-00') $birthdate = null;
         $gender         = $input['gender']               ?? null;
         $status         = trim($input['status']          ?? 'Active');
 
@@ -356,8 +356,8 @@ switch ($method) {
         $vendor_id         = !empty($employment['vendor_id'])       ? (int)$employment['vendor_id']       : null;
         $depot_id          = (int)($employment['depot_id']          ?? 0);
         $employee_id_number= trim($employment['employee_id_number'] ?? '');
-        $date_started      = trim($employment['date_started']       ?: null);
-        $date_of_separation= trim($employment['date_of_separation'] ?: null);
+        if ($date_started === '' || $date_started === '0000-00-00') $date_started = null;
+        if ($date_of_separation === '' || $date_of_separation === '0000-00-00') $date_of_separation = null;
         $reason_of_separation = trim($employment['reason_of_separation'] ?? '');
         $bank_account      = trim($employment['bank_account']       ?? '');
         $daily_rate        = isset($employment['daily_rate'])       ? (float)$employment['daily_rate']      : 0;
@@ -366,10 +366,10 @@ switch ($method) {
         if ($personnel_type_id <= 0) echoJson(['error' => 'Personnel Type is required'], 400);
         if ($depot_id <= 0)          echoJson(['error' => 'Depot is required'], 400);
         if (!in_array($employment_type, ['Direct Hire','Outsourced'], true)) echoJson(['error' => 'Invalid Employment Type'], 400);
-        if ($date_started && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_started)) {
-            $t = strtotime($date_started);
-            if ($t) $date_started = date('Y-m-d', $t);
-            else echoJson(['error' => 'Invalid Date Started format'], 400);
+            if ($date_started && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_started)) {
+                $t = strtotime($date_started);
+                if ($t) $date_started = date('Y-m-d', $t);
+                else echoJson(['error' => 'Invalid Date Started format'], 400);
         }
         if ($date_of_separation && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_of_separation)) {
             $t = strtotime($date_of_separation);

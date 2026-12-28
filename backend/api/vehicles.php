@@ -298,18 +298,18 @@ switch ($method) {
         $vehicle_acquisition = $input['vehicle_acquisition'] ?? [];
         
         // vehicle_info
-        $plate_no = trim($vehicle_info['plate_no'] ?? '');
-        $body_no = trim($vehicle_info['body_no'] ?? '');
+        $plate_no = trim($vehicle_info['plate_no'] ?? null);
+        $body_no = trim($vehicle_info['body_no'] ?? null);
         $status_id = (int)($vehicle_info['status_id'] ?? 0);
         $vehicle_type_id = (int)($vehicle_info['vehicle_type_id'] ?? 0);
         $vehicle_manufacturer_id = (int)($vehicle_info['vehicle_manufacturer_id'] ?? 0);
         $vehicle_model_id = (int)($vehicle_info['vehicle_model_id'] ?? 0);
-        $year_model = trim($vehicle_info['year_model'] ?? '');
+        $year_model = trim($vehicle_info['year_model'] ?? null);
         $commodityValue = $vehicle_info['commodity_type_id'] ?? null;
         $commodity_type_id = ($commodityValue === null || $commodityValue === '' || (int)$commodityValue === 0)
             ? null
             : (int)$commodityValue;
-        $asset_no = trim($vehicle_info['asset_no'] ?? ''); 
+        $asset_no = trim($vehicle_info['asset_no'] ?? null);
         $categoryValue = $vehicle_info['category_type_id'] ?? null;
         $category_type_id = ($categoryValue === null || $categoryValue === '' || (int)$categoryValue === 0)
             ? null
@@ -338,42 +338,42 @@ switch ($method) {
         $GPS = trim($vehicle_location['GPS'] ?? '');
 
         // vehicle_specifications
-        $chassis_no = trim($vehicle_specifications['chassis_no'] ?? '');
-        $color = trim($vehicle_specifications['color'] ?? '');
-        $engine_no = trim($vehicle_specifications['engine_no'] ?? '');
-        $engine_no = trim($vehicle_specifications['engine_no'] ?? '');
-        $engine_size = trim($vehicle_specifications['engine_size'] ?? '');
-        $fuel_type = trim($vehicle_specifications['fuel_type'] ?? '');
-        $transmission = trim($vehicle_specifications['transmission'] ?? '');
+        $chassis_no = trim($vehicle_specifications['chassis_no'] ?? null);
+        $color = trim($vehicle_specifications['color'] ?? null);
+        $engine_no = trim($vehicle_specifications['engine_no'] ?? null);
+        $engine_no = trim($vehicle_specifications['engine_no'] ?? null);
+        $engine_size = trim($vehicle_specifications['engine_size'] ?? null);
+        $fuel_type = trim($vehicle_specifications['fuel_type'] ?? null);
+        $transmission = trim($vehicle_specifications['transmission'] ?? null);
         
         // vehicle_regist_compli
-        $or_date = trim($vehicle_regist_compli['or_date'] ?? '');
-        $or_number = trim($vehicle_regist_compli['or_number'] ?? '');
-        $cr_date = trim($vehicle_regist_compli['cr_date'] ?? '');
-        $cr_number = trim($vehicle_regist_compli['cr_number'] ?? '');
-        $ltfrb_case_no = trim($vehicle_regist_compli['ltfrb_case_no'] ?? '');
-        $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? '');
-        $mv_file_no = trim($vehicle_regist_compli['mv_file_no'] ?? '');
-        $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? '');
-        $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? '');
-        $registration_type = trim($vehicle_regist_compli['registration_type'] ?? '');
-        $registration_date = trim($vehicle_regist_compli['registration_date'] ?? '');
-        $rfid_type = trim($vehicle_regist_compli['rfid_type'] ?? '');
-        $rfid_account_no = trim($vehicle_regist_compli['rfid_account_no'] ?? '');
+        $or_date = trim($vehicle_regist_compli['or_date'] ?? null);
+        $or_number = trim($vehicle_regist_compli['or_number'] ?? null);
+        $cr_date = trim($vehicle_regist_compli['cr_date'] ?? null);
+        $cr_number = trim($vehicle_regist_compli['cr_number'] ?? null);
+        $ltfrb_case_no = trim($vehicle_regist_compli['ltfrb_case_no'] ?? null);
+        $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? null);
+        $mv_file_no = trim($vehicle_regist_compli['mv_file_no'] ?? null);
+        $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? null);
+        $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? null);
+        $registration_type = trim($vehicle_regist_compli['registration_type'] ?? null);
+        $registration_date = trim($vehicle_regist_compli['registration_date'] ?? null);
+        $rfid_type = trim($vehicle_regist_compli['rfid_type'] ?? null);
+        $rfid_account_no = trim($vehicle_regist_compli['rfid_account_no'] ?? null);
 
         // vehicle_insurance
-        $insurance_provider = trim($vehicle_insurance['insurance_provider'] ?? '');
-        $insurance_policy_no = trim($vehicle_insurance['insurance_policy_no'] ?? '');
-        $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? '');
-        $inland_marine_policy_no = trim($vehicle_insurance['inland_marine_policy_no'] ?? '');
-        $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? '');
+        $insurance_provider = trim($vehicle_insurance['insurance_provider'] ?? null);
+        $insurance_policy_no = trim($vehicle_insurance['insurance_policy_no'] ?? null);
+        $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? null);
+        $inland_marine_policy_no = trim($vehicle_insurance['inland_marine_policy_no'] ?? null);
+        $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? null);
         
         // vehicle_acquisition
-        $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? '');
-        $acquisition_price = trim($vehicle_acquisition['acquisition_price'] ?? '');
-        $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? '');
-        $breakdown_remarks = trim($vehicle_acquisition['breakdown_remarks'] ?? '');
-        $remarks = trim($vehicle_acquisition['remarks'] ?? '');
+        $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? null);
+        $acquisition_price = trim($vehicle_acquisition['acquisition_price'] ?? null);
+        $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? null);
+        $breakdown_remarks = trim($vehicle_acquisition['breakdown_remarks'] ?? null);
+        $remarks = trim($vehicle_acquisition['remarks'] ?? null);
 
         // vehicle documents and photos
         $vh_documents = $input['vh_documents'] ?? [];

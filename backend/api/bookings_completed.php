@@ -218,7 +218,7 @@ if ($method === 'GET') {
         $row['toll_fees_non_billable'] = $row['nb_toll_fees'] ?? 0;
         $row['demurrage_fees'] = $row['nb_demurrage_fees'] ?? 0;
         $row['backload_fees'] = $row['nb_backload_fees'] ?? 0;
-        $row['other_deductions'] = $row['nb_other_deduction'] ?? 0;
+        $row['other_deductions'] = $row['nb_other_deductions'] ?? 0;
 
         $stmtPersonnel = $db->prepare(
             "SELECT

@@ -264,7 +264,7 @@ switch ($method) {
 
 
             //fueltrip_allowance
-            $charges = trim($fuel_trip['charges'] ?? '');
+            $charges = trim($fuel_trip['charges'] ?? '') ?: null;
             $fuel = ($fuel_trip['fuel'] ?? '') !== '' ? (float)$fuel_trip['fuel'] : null;
             $fuel_po = $fuel_trip['fuel_po'] ?? null;
             $fuel_amount = ($fuel_trip['fuel_amount'] ?? '') !== '' ? (float)$fuel_trip['fuel_amount'] : null;
