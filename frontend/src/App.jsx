@@ -16,6 +16,7 @@ import Customers from './components/Customers.jsx';
 import Personnel from './components/Personnel.jsx';
 import Logs from './components/Logs.jsx';
 import Reports from './components/Reports.jsx';
+import Payroll from './components/Payroll.jsx';
 import PayrollSummary from './components/PayrollSummary.jsx';
 import Dashboard from './components/Dashboard.jsx';
 import { Loader2, Menu } from 'lucide-react';
@@ -133,6 +134,7 @@ function Layout() {
           <Route path="/home" element={<Home />} />
           <Route path="/customers" element={<Customers />} />
           <Route path="/personnel" element={<Personnel />} />
+          <Route path="/payroll" element={<Payroll />} />
           <Route path="/payroll-summary" element={<PayrollSummary />} />
           <Route path="/bookings" element={<BookingsList />} />
           <Route path="/bookings/new" element={<BookingForm />} />
