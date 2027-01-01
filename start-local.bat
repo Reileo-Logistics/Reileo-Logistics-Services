@@ -2,15 +2,27 @@
 setlocal
 
 set "APP_DIR=%~dp0"
-for %%I in ("%APP_DIR%..\..\..") do set "XAMPP_DIR=%%~fI"
+set "CHECK_DIR=%APP_DIR%"
 
+:find_xampp
+if exist "%CHECK_DIR%apache_start.bat" if exist "%CHECK_DIR%mysql_start.bat" (
+  set "XAMPP_DIR=%CHECK_DIR%"
+  goto found_xampp
+)
+
+for %%I in ("%CHECK_DIR%..") do set "PARENT_DIR=%%~fI"
+if /I "%PARENT_DIR%"=="%CHECK_DIR%" goto xampp_not_found
+set "CHECK_DIR=%PARENT_DIR%\"
+goto find_xampp
+
+:xampp_not_found
 if not exist "%XAMPP_DIR%\apache_start.bat" (
-  echo Could not find XAMPP at "%XAMPP_DIR%".
-  echo This launcher expects the project under XAMPP\htdocs\New folder\Reileo_Logistics_Services.
+  echo Could not find XAMPP. Make sure XAMPP is installed and this project is inside its directory tree.
   pause
   exit /b 1
 )
 
+:found_xampp
 where npm >nul 2>&1
 if errorlevel 1 (
   echo Node.js and npm are required. Install Node.js, then run this launcher again.

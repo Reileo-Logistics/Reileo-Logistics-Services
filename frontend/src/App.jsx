@@ -19,6 +19,8 @@ import Reports from './components/Reports.jsx';
 import Payroll from './components/Payroll.jsx';
 import PayrollSummary from './components/PayrollSummary.jsx';
 import Dashboard from './components/Dashboard.jsx';
+import FAQ from './components/FAQ.jsx';
+import UserManual from './components/UserManual.jsx';
 import { Loader2, Menu } from 'lucide-react';
 
 function ProtectedRoute({ children }) {
@@ -26,6 +28,11 @@ function ProtectedRoute({ children }) {
   if (loading) return <div className="loading">Loading…</div>;
   if (!user) return <Navigate to="/login" replace />;
   return children;
+}
+
+function LegacyVehicleEditRoute() {
+  const { id } = useParams();
+  return <Navigate to={`/vehicles/${encodeURIComponent(id)}/edit`} replace />;
 }
 
 function PublicOnly({ children }) {
@@ -147,7 +154,7 @@ function Layout() {
           <Route path="/vehicles/:id/edit" element={<VehiclesForm />} />
           <Route path="/vehicle" element={<Navigate to="/vehicles" replace />} />
           <Route path="/vehicle/new" element={<Navigate to="/vehicles/new" replace />} />
-          <Route path="/vehicle/:id/edit" element={<Navigate to="/vehicles/:id/edit" replace />} />
+          <Route path="/vehicle/:id/edit" element={<LegacyVehicleEditRoute />} />
           <Route path="/reminders" element={<DashboardPlaceholder title="Reminders" />} />
           <Route path="/incidents" element={<DashboardPlaceholder title="Incidents" />} />
           <Route path="/parts" element={<DashboardPlaceholder title="Parts Management" />} />
@@ -158,6 +165,8 @@ function Layout() {
           <Route path="/vendors" element={<Vendor />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/:category" element={<Settings />} />
+          <Route path="/faq" element={<FAQ />} />
+          <Route path="/user-manual" element={<UserManual />} />
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>
       </main>

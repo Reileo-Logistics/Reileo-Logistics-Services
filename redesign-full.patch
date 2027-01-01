@@ -1,0 +1,2381 @@
+diff --git a/backend/api/bookings.php b/backend/api/bookings.php
+index 571b235..f928c27 100644
+--- a/backend/api/bookings.php
++++ b/backend/api/bookings.php
+@@ -118,9 +118,6 @@
+                         b.booking_type_id,
+                         bt.book_type,
+                         b.delivery_date,
+-                        b.dispatch_datetime,
+-                        b.delivered_datetime,
+-                        b.received_datetime,
+                         f.fuel,
+                         b.origin_id,
+                         o.origin_name,
+@@ -175,9 +172,6 @@
+                         b.booking_type_id,
+                         bt.book_type,
+                         b.delivery_date,
+-                        b.dispatch_datetime,
+-                        b.delivered_datetime,
+-                        b.received_datetime,
+                         b.depot_id,
+                         d.depot_name,
+                         b.commodity_type_id,
+@@ -828,21 +822,6 @@
+                 $customer_id = (int)($booking_info['customer_id'] ?? NULL);
+                 $booking_type_id = (int)($booking_info['booking_type_id'] ?? NULL);
+                 $delivery_date = trim($booking_info['delivery_date'] ?? '');
+-                $normalizeDateTime = static function ($value) {
+-                    $value = trim((string)($value ?? ''));
+-                    if ($value === '') {
+-                        return null;
+-                    }
+-
+-                    $value = str_replace('T', ' ', $value);
+-                    return strlen($value) === 16 ? $value . ':00' : $value;
+-                };
+-                $dateTimeUpdates = [];
+-                foreach (['dispatch_datetime', 'delivered_datetime', 'received_datetime'] as $field) {
+-                    if (array_key_exists($field, $booking_info)) {
+-                        $dateTimeUpdates[$field] = $normalizeDateTime($booking_info[$field]);
+-                    }
+-                }
+                 $depot_id = (int)($booking_info['depot_id'] ?? NULL);
+                 $commodity_type_id = (int)($booking_info['commodity_type_id'] ?? NULL);
+                 $route_code = trim($booking_info['route_code'] ?? '');
+@@ -928,36 +907,18 @@
+                 try {
+                     $db->beginTransaction();
+ 
+-                $bookingSets = [
+-                    'customer_id = ?',
+-                    'booking_type_id = ?',
+-                    'delivery_date = ?',
+-                    'depot_id = ?',
+-                    'commodity_type_id = ?',
+-                    'route_code = ?',
+-                    'trips_number = ?',
+-                    'drops_number = ?',
+-                    'origin_id = ?',
+-                    'destination_id = ?',
+-                ];
+-                $bookingParams = [
+-                    $customer_id, $booking_type_id, $delivery_date ?: null, $depot_id,
+-                    $commodity_type_id, $route_code ?: null, $trips_number, $drops_number,
+-                    $origin_id, $destination_id,
+-                ];
+-                foreach ($dateTimeUpdates as $field => $value) {
+-                    $bookingSets[] = "`{$field}` = ?";
+-                    $bookingParams[] = $value;
+-                }
+-                $bookingSets[] = 'updated_by = ?';
+-                $bookingParams[] = (int)$currentUser['user_id'];
+-                $bookingParams[] = $id;
+-
+                 $stmtB = $db->prepare(
+-                    "UPDATE `{$tblBookings}` SET " . implode(', ', $bookingSets) . "
++                    "UPDATE `{$tblBookings}` SET
++                        customer_id = ?, booking_type_id = ?, delivery_date = ?, depot_id = ?,
++                        commodity_type_id = ?, route_code = ?, trips_number = ?, drops_number = ?,
++                        origin_id = ?, destination_id = ?, updated_by = ?
+                     WHERE booking_id = ?"
+                 );
+-                $stmtB->execute($bookingParams);
++                $stmtB->execute([
++                    $customer_id, $booking_type_id, $delivery_date ?: null, $depot_id,
++                    $commodity_type_id, $route_code ?: null, $trips_number, $drops_number,
++                    $origin_id, $destination_id, (int)$currentUser['user_id'], $id,
++                ]);
+ 
+                 $stmtDeleteDestinations = $db->prepare(
+                     "DELETE FROM `{$tblBDestination}` WHERE booking_id = ?"
+diff --git a/backend/api/bookings_delivered.php b/backend/api/bookings_delivered.php
+index a65cbba..2e7c486 100644
+--- a/backend/api/bookings_delivered.php
++++ b/backend/api/bookings_delivered.php
+@@ -95,9 +95,7 @@ function detailSql(
+                     b.booking_id,
+                     b.booking_no,
+                     b.delivery_date,
+-                    b.dispatch_datetime,
+                     b.delivered_datetime,
+-                    b.received_datetime,
+                     b.trips_number,
+                     b.destination_id,
+                     dest.destination_name,
+diff --git a/backend/api/bookings_underreview.php b/backend/api/bookings_underreview.php
+index 6c3b596..2f7422f 100644
+--- a/backend/api/bookings_underreview.php
++++ b/backend/api/bookings_underreview.php
+@@ -73,7 +73,6 @@ function detailSql(
+                     b.booking_id,
+                     b.booking_no,
+                     b.delivery_date,
+-                    b.dispatch_datetime,
+                     b.delivered_datetime,
+                     bv.vehicle_id AS vehicle_id,
+                     COALESCE(NULLIF(bv.plate_no, ''), v.plate_no) AS plate_no,
+@@ -141,15 +140,7 @@ switch ($method) {
+             // Under Review
+             $delivery_date = trim($underreview['delivery_date'] ?? '');
+             $plate_no = trim($underreview['plate_no'] ?? '');
+-            $dispatch_datetime = trim((string)($underreview['dispatch_datetime'] ?? ''));
+-            if ($dispatch_datetime !== '') {
+-                $dispatch_datetime = str_replace('T', ' ', $dispatch_datetime);
+-                if (strlen($dispatch_datetime) === 16) {
+-                    $dispatch_datetime .= ':00';
+-                }
+-            } else {
+-                $dispatch_datetime = null;
+-            }
++            $delivery_datetime = trim($underreview['delivery_datetime'] ?? '');
+             $fuel_po = trim((string)($underreview['fuel_po'] ?? ''));
+             $fuel_po = $fuel_po !== '' ? $fuel_po : null;
+             $odometer = ($underreview['odometer'] ?? '') !== ''
+@@ -176,11 +167,11 @@ switch ($method) {
+ 
+                 $stmtB = $db->prepare(
+                     "UPDATE `{$tblBookings}` SET
+-                        dispatch_datetime = ?, status_id = ?
++                        delivered_datetime = ?, status_id = ?
+                     WHERE booking_id = ?"
+                 );
+                 $stmtB->execute([
+-                    $dispatch_datetime, $dispatchStatusId, $id
++                    $delivery_datetime ?: null, $dispatchStatusId, $id
+                 ]);
+ 
+             
+diff --git a/backend/api/config.php b/backend/api/config.php
+index ca2b314..08855d8 100644
+--- a/backend/api/config.php
++++ b/backend/api/config.php
+@@ -1,7 +1,5 @@
+ <?php
+ 
+-date_default_timezone_set('Asia/Manila');
+-
+ // ==========================================
+ // CORS CONFIGURATION
+ // ==========================================
+diff --git a/backend/api/db_setup.sql b/backend/api/db_setup.sql
+index 8b984fc..80a81a1 100644
+--- a/backend/api/db_setup.sql
++++ b/backend/api/db_setup.sql
+@@ -188,7 +188,6 @@ CREATE TABLE `bookings` (
+   `customer_id` int(11) NOT NULL,
+   `booking_type_id` int(11) NOT NULL,
+   `delivery_date` date DEFAULT NULL,
+-  `dispatch_datetime` datetime DEFAULT NULL,
+   `delivered_datetime` datetime DEFAULT NULL,
+   `received_datetime` datetime DEFAULT NULL,
+   `depot_id` int(11) NOT NULL,
+diff --git a/backend/api/personnel.php b/backend/api/personnel.php
+index 0152510..2e017a4 100644
+--- a/backend/api/personnel.php
++++ b/backend/api/personnel.php
+@@ -162,7 +162,6 @@ switch ($method) {
+         $address        = trim($input['address']         ?? '');
+         $contact_number = trim($input['contact_number']  ?? '');
+         $emailVal       = trim($input['email']           ?? '');
+-        $birthdate      = trim($input['birthdate']       ?? '') ?: null;
+         if ($birthdate === '' || $birthdate === '0000-00-00') $birthdate = null;
+         $gender         = $input['gender']               ?? null;
+         $status         = trim($input['status']          ?? 'Active');
+@@ -189,8 +188,6 @@ switch ($method) {
+         $vendor_id         = !empty($employment['vendor_id'])       ? (int)$employment['vendor_id']       : null;
+         $depot_id          = (int)($employment['depot_id']          ?? 0);
+         $employee_id_number= trim($employment['employee_id_number'] ?? '');
+-        $date_started       = trim($employment['date_started'] ?? '') ?: null;
+-        $date_of_separation = trim($employment['date_of_separation'] ?? '') ?: null;
+         if ($date_started === '' || $date_started === '0000-00-00') $date_started = null;
+         if ($date_of_separation === '' || $date_of_separation === '0000-00-00') $date_of_separation = null;
+         $reason_of_separation = trim($employment['reason_of_separation'] ?? '');
+@@ -333,7 +330,6 @@ switch ($method) {
+         $address        = trim($input['address']         ?? '');
+         $contact_number = trim($input['contact_number']  ?? '');
+         $emailVal       = trim($input['email']           ?? '');
+-        $birthdate      = trim($input['birthdate']       ?? '') ?: null;
+         if ($birthdate === '' || $birthdate === '0000-00-00') $birthdate = null;
+         $gender         = $input['gender']               ?? null;
+         $status         = trim($input['status']          ?? 'Active');
+@@ -360,8 +356,6 @@ switch ($method) {
+         $vendor_id         = !empty($employment['vendor_id'])       ? (int)$employment['vendor_id']       : null;
+         $depot_id          = (int)($employment['depot_id']          ?? 0);
+         $employee_id_number= trim($employment['employee_id_number'] ?? '');
+-        $date_started       = trim($employment['date_started'] ?? '') ?: null;
+-        $date_of_separation = trim($employment['date_of_separation'] ?? '') ?: null;
+         if ($date_started === '' || $date_started === '0000-00-00') $date_started = null;
+         if ($date_of_separation === '' || $date_of_separation === '0000-00-00') $date_of_separation = null;
+         $reason_of_separation = trim($employment['reason_of_separation'] ?? '');
+diff --git a/backend/api/vehicles.php b/backend/api/vehicles.php
+index 773dcfe..02c927a 100644
+--- a/backend/api/vehicles.php
++++ b/backend/api/vehicles.php
+@@ -348,31 +348,31 @@ switch ($method) {
+         $transmission = trim((string)($vehicle_specifications['transmission'] ?? '')) ?: null;
+         
+         // vehicle_regist_compli
+-        $or_date = trim($vehicle_regist_compli['or_date'] ?? '') ?: null;
++        $or_date = trim($vehicle_regist_compli['or_date'] ?? null);
+         $or_number = trim($vehicle_regist_compli['or_number'] ?? null);
+-        $cr_date = trim($vehicle_regist_compli['cr_date'] ?? '') ?: null;
++        $cr_date = trim($vehicle_regist_compli['cr_date'] ?? null);
+         $cr_number = trim($vehicle_regist_compli['cr_number'] ?? null);
+         $ltfrb_case_no = trim($vehicle_regist_compli['ltfrb_case_no'] ?? null);
+-        $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? '') ?: null;
++        $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? null);
+         $mv_file_no = trim($vehicle_regist_compli['mv_file_no'] ?? null);
+-        $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? '') ?: null;
+-        $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? '') ?: null;
++        $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? null);
++        $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? null);
+         $registration_type = trim((string)($vehicle_regist_compli['registration_type'] ?? '')) ?: null;
+-        $registration_date = trim($vehicle_regist_compli['registration_date'] ?? '') ?: null;
++        $registration_date = trim($vehicle_regist_compli['registration_date'] ?? null);
+         $rfid_type = trim((string)($vehicle_regist_compli['rfid_type'] ?? '')) ?: null;
+         $rfid_account_no = trim($vehicle_regist_compli['rfid_account_no'] ?? null);
+ 
+         // vehicle_insurance
+         $insurance_provider = trim($vehicle_insurance['insurance_provider'] ?? null);
+         $insurance_policy_no = trim($vehicle_insurance['insurance_policy_no'] ?? null);
+-        $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? '') ?: null;
++        $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? null);
+         $inland_marine_policy_no = trim($vehicle_insurance['inland_marine_policy_no'] ?? null);
+-        $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? '') ?: null;
++        $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? null);
+         
+         // vehicle_acquisition
+-        $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? '') ?: null;
++        $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? null);
+         $acquisition_price = trim($vehicle_acquisition['acquisition_price'] ?? null);
+-        $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? '') ?: null;
++        $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? null);
+         $breakdown_remarks = trim($vehicle_acquisition['breakdown_remarks'] ?? null);
+         $remarks = trim($vehicle_acquisition['remarks'] ?? null);
+ 
+@@ -668,31 +668,31 @@ switch ($method) {
+             $transmission = trim((string)($vehicle_specifications['transmission'] ?? '')) ?: null;
+             
+             // vehicle_regist_compli
+-            $or_date = trim($vehicle_regist_compli['or_date'] ?? '') ?: null;
++            $or_date = trim($vehicle_regist_compli['or_date'] ?? '');
+             $or_number = trim($vehicle_regist_compli['or_number'] ?? '');
+-            $cr_date = trim($vehicle_regist_compli['cr_date'] ?? '') ?: null;
++            $cr_date = trim($vehicle_regist_compli['cr_date'] ?? '');
+             $cr_number = trim($vehicle_regist_compli['cr_number'] ?? '');
+             $ltfrb_case_no = trim($vehicle_regist_compli['ltfrb_case_no'] ?? '');
+-            $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? '') ?: null;
++            $ltfrb_expiry = trim($vehicle_regist_compli['ltfrb_expiry'] ?? '');
+             $mv_file_no = trim($vehicle_regist_compli['mv_file_no'] ?? '');
+-            $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? '') ?: null;
+-            $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? '') ?: null;
++            $pa_expiry = trim($vehicle_regist_compli['pa_expiry'] ?? '');
++            $late_renewal_date = trim($vehicle_regist_compli['late_renewal_date'] ?? '');
+             $registration_type = trim((string)($vehicle_regist_compli['registration_type'] ?? '')) ?: null;
+-            $registration_date = trim($vehicle_regist_compli['registration_date'] ?? '') ?: null;
++            $registration_date = trim($vehicle_regist_compli['registration_date'] ?? '');
+             $rfid_type = trim((string)($vehicle_regist_compli['rfid_type'] ?? '')) ?: null;
+             $rfid_account_no = trim($vehicle_regist_compli['rfid_account_no'] ?? '');
+ 
+             // vehicle_insurance
+             $insurance_provider = trim($vehicle_insurance['insurance_provider'] ?? '');
+             $insurance_policy_no = trim($vehicle_insurance['insurance_policy_no'] ?? '');
+-            $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? '') ?: null;
++            $insurance_expiry = trim($vehicle_insurance['insurance_expiry'] ?? '');
+             $inland_marine_policy_no = trim($vehicle_insurance['inland_marine_policy_no'] ?? '');
+-            $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? '') ?: null;
++            $inland_marine_expiry = trim($vehicle_insurance['inland_marine_expiry'] ?? '');
+             
+             // vehicle_acquisition
+-            $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? '') ?: null;
++            $acquisition_date = trim($vehicle_acquisition['acquisition_date'] ?? '');
+             $acquisition_price = trim($vehicle_acquisition['acquisition_price'] ?? '');
+-            $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? '') ?: null;
++            $breakdown_date = trim($vehicle_acquisition['breakdown_date'] ?? '');
+             $breakdown_remarks = trim($vehicle_acquisition['breakdown_remarks'] ?? '');
+             $remarks = trim($vehicle_acquisition['remarks'] ?? '');
+ 
+diff --git a/frontend/src/App.jsx b/frontend/src/App.jsx
+index 1e895da..a57dbe0 100644
+--- a/frontend/src/App.jsx
++++ b/frontend/src/App.jsx
+@@ -109,13 +109,16 @@ function Layout() {
+ 
+   return (
+     <div className="app-layout">
++      <a className="skip-link" href="#main-content">Skip to main content</a>
+       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+-      <div
++      <button
++        type="button"
+         className={`sidebar-overlay${sidebarOpen ? ' sidebar-overlay-visible' : ''}`}
+         onClick={() => setSidebarOpen(false)}
+-        aria-hidden="true"
++        aria-label="Close navigation menu"
++        tabIndex={sidebarOpen ? 0 : -1}
+       />
+-      <main className="main-content">
++      <main className="main-content" id="main-content" tabIndex="-1">
+         <button
+           type="button"
+           className="mobile-menu-btn"
+diff --git a/frontend/src/components/BookingDeliveredModal.jsx b/frontend/src/components/BookingDeliveredModal.jsx
+index c617707..dd6fb78 100644
+--- a/frontend/src/components/BookingDeliveredModal.jsx
++++ b/frontend/src/components/BookingDeliveredModal.jsx
+@@ -189,7 +189,7 @@ export default function DeliveredModal({ isOpen, editBooking, onClose, onSaved,
+             delivery_date: booking.delivery_date || '',
+             plate_no: booking.plate_no || '',
+             delivered_datetime: deliveredDatetime,
+-            received_datetime: String(booking.received_datetime || '').replace(' ', 'T').slice(0, 16),
++            received_datetime: booking.received_datetime || '',
+             odometer: booking.odometer || '',
+             destination_id: booking.destination_id || '',
+             client_rate: booking.client_rate || '',
+diff --git a/frontend/src/components/BookingForm.jsx b/frontend/src/components/BookingForm.jsx
+index 2875fcf..20a6898 100644
+--- a/frontend/src/components/BookingForm.jsx
++++ b/frontend/src/components/BookingForm.jsx
+@@ -43,9 +43,6 @@ const nullableNumber = (value) =>
+     ? null
+     : Number(value);
+ 
+-const normalizeDateTimeLocal = (value) =>
+-  value ? String(value).replace(' ', 'T').slice(0, 16) : '';
+-
+ const isActiveOption = (option) => {
+   const status = option?.status ?? option?.status_name;
+   return status == null || String(status).trim().toLowerCase() === 'active';
+@@ -153,9 +150,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+     customer_id: '',
+     booking_type_id: '',
+     delivery_date: '',
+-    dispatch_datetime: '',
+-    delivered_datetime: '',
+-    received_datetime: '',
+     depot_id: '',
+     commodity_type_id: '',
+     route_code: '',
+@@ -357,9 +351,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+             customer_id: editBooking.customer_id ?? '',
+             booking_type_id: editBooking.booking_type_id ?? '',
+             delivery_date: editBooking.delivery_date ?? '',
+-            dispatch_datetime: normalizeDateTimeLocal(editBooking.dispatch_datetime),
+-            delivered_datetime: normalizeDateTimeLocal(editBooking.delivered_datetime),
+-            received_datetime: normalizeDateTimeLocal(editBooking.received_datetime),
+             depot_id: editBooking.depot_id ?? '',
+             commodity_type_id: editBooking.commodity_type_id ?? '',
+             route_code: editBooking.route_code ?? '',
+@@ -465,9 +456,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+               customer_id: full.customer_id ?? '',
+               booking_type_id: full.booking_type_id ?? '',
+               delivery_date: full.delivery_date ?? '',
+-              dispatch_datetime: normalizeDateTimeLocal(full.dispatch_datetime),
+-              delivered_datetime: normalizeDateTimeLocal(full.delivered_datetime),
+-              received_datetime: normalizeDateTimeLocal(full.received_datetime),
+               depot_id: full.depot_id ?? '',
+               commodity_type_id: full.commodity_type_id ?? '',
+               route_code: full.route_code ?? '',
+@@ -767,15 +755,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+           customer_id: form.customer_id ? Number(form.customer_id) : null,
+           booking_type_id: form.booking_type_id ? Number(form.booking_type_id) : null,
+           delivery_date: form.delivery_date.trim() || null,
+-          ...(showDispatchDateTime
+-            ? { dispatch_datetime: form.dispatch_datetime.trim() || null }
+-            : {}),
+-          ...(showDeliveredDateTimes
+-            ? {
+-                delivered_datetime: form.delivered_datetime.trim() || null,
+-                received_datetime: form.received_datetime.trim() || null,
+-              }
+-            : {}),
+           depot_id: form.depot_id ? Number(form.depot_id) : null,
+           commodity_type_id: form.commodity_type_id ? Number(form.commodity_type_id) : null,
+           route_code: form.route_code.trim() || null,
+@@ -932,10 +911,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+   const fuelTripStatuses = ['Dispatched', 'Delivered', 'Completed'];
+   const expenses = ['Delivered', 'Completed'];
+   const pricingdetail = ['Delivered', 'Completed'];
+-  const showDispatchDateTime = Boolean(editBooking)
+-    && ['Dispatched', 'Delivered', 'Completed'].includes(editBooking.status_name);
+-  const showDeliveredDateTimes = Boolean(editBooking)
+-    && ['Delivered', 'Completed'].includes(editBooking.status_name);
+   const visibleTabs = TABS.filter(tab => {
+     if (tab.key === 'fueltripallowance') {
+       return Boolean(editBooking) && fuelTripStatuses.includes(editBooking.status_name);
+@@ -1019,9 +994,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+   };
+ 
+   const setPersonnelSource = (role, source) => {
+-    if (form[`${role}_source`] !== source) {
+-      setField(`${role}_id`, '');
+-    }
+     setField(`${role}_source`, source);
+     if (source === 'direct') {
+       setField(`${role}_vendor_id`, '');
+@@ -1030,7 +1002,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+ 
+   const renderPersonnelField = (role, label) => {
+     const source = form[`${role}_source`] || 'direct';
+-    const selectedVendorId = form[`${role}_vendor_id`] || '';
+     const driverIncluded = role === 'helper1'
+       ? Boolean(form.driver_included_h1)
+       : role === 'helper2'
+@@ -1041,11 +1012,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+       const hasVendor = person.vendor_id !== null && person.vendor_id !== undefined && person.vendor_id !== '' && String(person.vendor_id) !== '0';
+       const isCurrentAssignment =
+         String(person.personnel_id) === String(form[`${role}_id`] || '');
+-      const matchesSelectedVendor =
+-        !selectedVendorId || String(person.vendor_id ?? '') === String(selectedVendorId);
+-
+-      if (source === 'outsource' && (!hasVendor || !matchesSelectedVendor)) return false;
+-      if (source === 'direct' && hasVendor) return false;
+       if (!isActiveOption(person) && !isCurrentAssignment) return false;
+       if (isCurrentAssignment) return true;
+ 
+@@ -1053,14 +1019,14 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+         if (source === 'direct') {
+           return personnelType.includes('driver') && !hasVendor;
+         }
+-        return personnelType.includes('driver') && hasVendor && matchesSelectedVendor;
++        return personnelType.includes('driver') && hasVendor;
+       }
+ 
+       if (source === 'direct') {
+         return !hasVendor && (driverIncluded || !personnelType.includes('driver'));
+       }
+ 
+-      return hasVendor && matchesSelectedVendor && (driverIncluded || !personnelType.includes('driver'));
++      return hasVendor && (driverIncluded || !personnelType.includes('driver'));
+     });
+ 
+     const handlePersonnelSelection = (e) => {
+@@ -1073,18 +1039,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+       }
+     };
+ 
+-    const handleVendorSelection = (e) => {
+-      const vendorId = e.target.value;
+-      const selectedPerson = lookupsData.personnel.find(
+-        (person) => String(person.personnel_id) === String(form[`${role}_id`] || '')
+-      );
+-
+-      setField(`${role}_vendor_id`, vendorId);
+-      if (selectedPerson && String(selectedPerson.vendor_id ?? '') !== String(vendorId)) {
+-        setField(`${role}_id`, '');
+-      }
+-    };
+-
+     return (
+       <Field label={label} required={role === 'driver'} error={errors[`${role}_id`]}>
+         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12, color: '#374151' }}>
+@@ -1109,15 +1063,7 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+         </div>
+         {source === 'outsource' && (
+           <Field label="Outsourced Vendor">
+-            {renderSelect(
+-              `${role}_vendor_id`,
+-              lookupsData.vendors,
+-              'vendor_id',
+-              'vendor_name',
+-              '- Select Vendor -',
+-              false,
+-              handleVendorSelection
+-            )}
++            {renderSelect(`${role}_vendor_id`, lookupsData.vendors, 'vendor_id', 'vendor_name', '- Select Vendor -')}
+           </Field>
+         )}
+         {renderSelect(`${role}_id`, personnelOptions, 'personnel_id', 'full_name', `- Select ${label} -`, false, handlePersonnelSelection)}
+@@ -1179,58 +1125,24 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+       return ((grossCents - advanceCents) / 100).toFixed(2);
+     };
+ 
+-    const isUnmarkedCommodity = (vehicle) => {
+-      const id = String(vehicle.commodity_type_id ?? '').trim();
+-      return id === '' || id === '0' || id === 'null' || id === 'undefined';
+-    };
+-
+-    const matchesVehicleConstraints = (
+-      vehicle,
+-      commodityId = selectedCommodity,
+-      vendorId = selectedVendor,
+-      requiresVendor = companyOwned
+-    ) => {
+-      if (
+-        commodityId &&
+-        !isUnmarkedCommodity(vehicle) &&
+-        String(vehicle.commodity_type_id).trim() !== String(commodityId)
+-      ) {
+-        return false;
+-      }
+-
+-      if (!requiresVendor) return true;
+-
+-      const vehicleVendorId = vehicle.vendor_id;
+-      const hasVendor = vehicleVendorId !== null
+-        && vehicleVendorId !== undefined
+-        && vehicleVendorId !== ''
+-        && String(vehicleVendorId) !== '0';
+-      return hasVendor && (!vendorId || String(vehicleVendorId) === String(vendorId));
+-    };
+-
+     const vehicleOptions = lookupsData.vehicles.filter((vehicle) => {
+       const isCurrentVehicle = String(vehicle.plate_no) === String(form.plate_no || '');
+       if (!isBookableVehicle(vehicle) && !isCurrentVehicle) return false;
++      if (isCurrentVehicle) return true;
+ 
+-      return matchesVehicleConstraints(vehicle);
+-    });
+-    const selectedCommodityId = String(selectedCommodity ?? '').trim();
+-    const markedVehicles = vehicleOptions.filter(
+-      (vehicle) =>
+-        !isUnmarkedCommodity(vehicle) &&
+-        String(vehicle.commodity_type_id ?? '').trim() === selectedCommodityId
+-    );
+-    const unmarkedVehicles = vehicleOptions.filter(isUnmarkedCommodity);
++      const matchesCommodity = !selectedCommodity || String(vehicle.commodity_type_id ?? '') === String(selectedCommodity);
++      const vendorId = vehicle.vendor_id;
++      const hasVendor = vendorId !== null && vendorId !== undefined && vendorId !== '' && String(vendorId) !== '0';
+ 
+-    const getSelectedVehicle = () => lookupsData.vehicles.find((vehicle) =>
+-      (form.vehicle_id && String(vehicle.vehicle_id) === String(form.vehicle_id)) ||
+-      (form.plate_no && String(vehicle.plate_no) === String(form.plate_no))
+-    );
+-    const clearVehicleSelection = () => {
+-      setField('plate_no', '');
+-      setField('vehicle_id', '');
+-      setField('vehicle_type_id', '');
+-    };
++      if (companyOwned) {
++        if (!selectedVendor) {
++          return matchesCommodity && hasVendor;
++        }
++        return matchesCommodity && String(vendorId) === String(selectedVendor);
++      }
++
++      return matchesCommodity;
++    });
+ 
+     const handlePlateSelection = (e) => {
+       const plateNo = e.target.value;
+@@ -1239,28 +1151,18 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+       setField('plate_no', plateNo);
+       setField('vehicle_id', matchedVehicle ? (matchedVehicle.vehicle_id ?? '') : '');
+       setField('vehicle_type_id', matchedVehicle ? (matchedVehicle.vehicle_type_id ?? '') : '');
+-      if (companyOwned) {
+-        setField('vendor_id', matchedVehicle ? (matchedVehicle.vendor_id ?? '') : '');
+-      }
+     };
+ 
+     const handleCommoditySelection = (e) => {
+       const nextCommodity = e.target.value;
+       setField('commodity_type_id', nextCommodity);
+ 
+-      const selectedVehicle = getSelectedVehicle();
+-      if (selectedVehicle && !matchesVehicleConstraints(selectedVehicle, nextCommodity)) {
+-        clearVehicleSelection();
+-      }
+-    };
+-
+-    const handleVendorSelection = (e) => {
+-      const nextVendor = e.target.value;
+-      setField('vendor_id', nextVendor);
+-
+-      const selectedVehicle = getSelectedVehicle();
+-      if (selectedVehicle && !matchesVehicleConstraints(selectedVehicle, selectedCommodity, nextVendor)) {
+-        clearVehicleSelection();
++      const currentPlate = form.plate_no;
++      const plateStillValid = !nextCommodity || vehicleOptions.some((vehicle) => vehicle.plate_no === currentPlate);
++      if (!plateStillValid) {
++        setField('plate_no', '');
++        setField('vehicle_id', '');
++        setField('vehicle_type_id', '');
+       }
+     };
+ 
+@@ -1282,21 +1184,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+                 <Field label="Delivery Date" required error={errors.delivery_date}>
+                   {renderInput('delivery_date', '', 'date')}
+                 </Field>
+-                {showDispatchDateTime && (
+-                  <Field label="Start/Dispatch Date & Time" required error={errors.dispatch_datetime}>
+-                    {renderInput('dispatch_datetime', '', 'datetime-local')}
+-                  </Field>
+-                )}
+-                {showDeliveredDateTimes && (
+-                  <>
+-                    <Field label="Delivered Date & Time" required error={errors.delivered_datetime}>
+-                      {renderInput('delivered_datetime', '', 'datetime-local')}
+-                    </Field>
+-                    <Field label="Received Date & Time" required error={errors.received_datetime}>
+-                      {renderInput('received_datetime', '', 'datetime-local')}
+-                    </Field>
+-                  </>
+-                )}
+                 <Field label="Depot"  required error={errors.depot_id}>
+                   {renderSelect('depot_id', lookupsData.depots, 'depot_id', 'depot_name', '- Select Depot -')}
+                 </Field>
+@@ -1503,38 +1390,16 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+               </legend>
+               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+                 <Field label="Plate No."  required error={errors.plate_no}>
+-                  <select
+-                    disabled={viewOnly}
+-                    style={viewOnly ? readOnlyStyle : inputStyle}
+-                    value={form.plate_no ?? ''}
+-                    onChange={handlePlateSelection}
+-                  >
+-                    <option value="">- Select Plate No. -</option>
+-                    {selectedCommodity ? (
+-                      <>
+-                        <optgroup label="Selected Commodity">
+-                          {markedVehicles.map((vehicle) => (
+-                            <option key={vehicle.vehicle_id} value={vehicle.plate_no}>
+-                              {vehicle.plate_no}
+-                            </option>
+-                          ))}
+-                        </optgroup>
+-                        <optgroup label="---UNMARKED COMMODITY---">
+-                          {unmarkedVehicles.map((vehicle) => (
+-                            <option key={vehicle.vehicle_id} value={vehicle.plate_no}>
+-                              {vehicle.plate_no}
+-                            </option>
+-                          ))}
+-                        </optgroup>
+-                      </>
+-                    ) : (
+-                      vehicleOptions.map((vehicle) => (
+-                        <option key={vehicle.vehicle_id} value={vehicle.plate_no}>
+-                          {vehicle.plate_no}
+-                        </option>
+-                      ))
+-                    )}
+-                  </select>
++                  {renderSelect(
++                    'plate_no',
++                    vehicleOptions,
++                    'plate_no',
++                    'plate_no',
++                    '- Select Plate No. -',
++                    false,
++                    handlePlateSelection,
++                    isBookableVehicle
++                  )}
+                 </Field>
+                 <Field label="Vehicle Type" required error={errors.vehicle_type_id}>
+                   {renderSelect('vehicle_type_id', lookupsData.vh_types, 'vehicle_type_id', 'vehicle_type', '- Select Vehicle Type -')}
+@@ -1554,16 +1419,6 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+ 
+                       if (!checked) {
+                         setField('vendor_id', '');
+-                      } else {
+-                        const selectedVehicle = getSelectedVehicle();
+-                        if (selectedVehicle && !matchesVehicleConstraints(
+-                          selectedVehicle,
+-                          selectedCommodity,
+-                          selectedVendor,
+-                          true
+-                        )) {
+-                          clearVehicleSelection();
+-                        }
+                       }
+                     }}
+                   />
+@@ -1576,9 +1431,7 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
+                       lookupsData.vendors,
+                       'vendor_id',
+                       'vendor_name',
+-                      '- Select Vendor -',
+-                      false,
+-                      handleVendorSelection
++                      '- Select Vendor -'
+                     )}
+                   </Field>
+                 )}
+diff --git a/frontend/src/components/BookingUnderReviewModal.jsx b/frontend/src/components/BookingUnderReviewModal.jsx
+index c8b351d..d3a1e0a 100644
+--- a/frontend/src/components/BookingUnderReviewModal.jsx
++++ b/frontend/src/components/BookingUnderReviewModal.jsx
+@@ -42,7 +42,7 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
+     // Under Review
+     delivery_date: '',
+     plate_no: '',
+-    dispatch_datetime: '',
++    delivered_datetime: '',
+     fuel_po: '',
+     odometer: '',
+     travel_fund: '',
+@@ -85,16 +85,14 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
+     bookingUnderReviewCrud.get(editBooking.booking_id)
+       .then((booking) => {
+         if (cancelled) return;
+-        const dispatchValue = booking.dispatch_datetime
+-          || (booking.status_name === 'Dispatched' ? booking.delivered_datetime : '');
+-        const dispatchDatetime = dispatchValue
+-          ? String(dispatchValue).replace(' ', 'T').slice(0, 16)
++        const deliveredDatetime = booking.delivered_datetime
++          ? String(booking.delivered_datetime).replace(' ', 'T').slice(0, 16)
+           : '';
+         setForm({
+           ...blankForm,
+           delivery_date: booking.delivery_date ?? '',
+           plate_no: booking.plate_no ?? '',
+-          dispatch_datetime: dispatchDatetime,
++          delivery_datetime: deliveredDatetime,
+           fuel_po: booking.fuel_po ?? '',
+           odometer: booking.odometer ?? '',
+           travel_fund: booking.travel_fund ?? '',
+@@ -131,7 +129,7 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
+     const errs = {};
+     if (!form.delivery_date.trim()) errs.delivery_date = 'Delivery date is required.';
+     if (!form.plate_no.trim()) errs.plate_no = 'Vehicle number is required.';
+-    if (!form.dispatch_datetime.trim()) errs.dispatch_datetime = 'Start/Dispatch date time is required.';
++    if (!form.delivery_datetime.trim()) errs.delivery_datetime = 'Start/Dispatch date time is required.';
+     if (!form.travel_fund.trim()) errs.travel_fund = 'Travel fund is required.';
+     setErrors(errs);
+     if (Object.keys(errs).length) {
+@@ -152,7 +150,7 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
+         underreview: {
+           delivery_date: form.delivery_date.trim() || null,
+           plate_no: form.plate_no.trim() || null,
+-          dispatch_datetime: form.dispatch_datetime.trim() || null,
++          delivery_datetime: form.delivery_datetime.trim() || null,
+           fuel_po: form.fuel_po.trim() || null,
+           odometer: form.odometer ? Number(form.odometer) : null,
+           travel_fund: form.travel_fund ? Number(form.travel_fund) : null,
+@@ -291,8 +289,8 @@ export default function UnderReviewModal({ isOpen, editBooking, onClose, onSaved
+                   )}
+                 </Field>
+                 <hr style={{ gridColumn: '1 / -1', border: 'none', borderTop: '1px solid #e5e7eb', margin: '12px 0' }} />
+-                <Field label="Start/Dispatch Date Time" required error={errors.dispatch_datetime}>
+-                  {renderInput('dispatch_datetime', '', 'datetime-local')}
++                <Field label="Start/Dispatch Date Time" required error={errors.delivery_datetime}>
++                  {renderInput('delivery_datetime', '', 'datetime-local')}
+                 </Field>
+                 <Field label="Fuel P.O.">
+                   {renderInput('fuel_po', 'e.g. CL-12345' )}
+diff --git a/frontend/src/components/BookingsList.jsx b/frontend/src/components/BookingsList.jsx
+index 2735d1a..6c3110e 100644
+--- a/frontend/src/components/BookingsList.jsx
++++ b/frontend/src/components/BookingsList.jsx
+@@ -464,23 +464,36 @@ function ActionMenu({ booking, onOpen, onClose, isOpen, onView, onEdit, onApprov
+   useEffect(() => {
+     if (!isOpen) return;
+     const click = (e) => { if (ref.current && !ref.current.contains(e.target)) onClose(); };
++    const keydown = (e) => { if (e.key === 'Escape') onClose(); };
+     document.addEventListener('mousedown', click);
+-    return () => document.removeEventListener('mousedown', click);
++    document.addEventListener('keydown', keydown);
++    return () => {
++      document.removeEventListener('mousedown', click);
++      document.removeEventListener('keydown', keydown);
++    };
+   }, [isOpen, onClose]);
+ 
+   return (
+     <div className="action-menu" ref={ref}>
+-      <button onClick={onOpen}><MoreHorizontal size={14} /> Select</button>
++      <button
++        type="button"
++        onClick={onOpen}
++        aria-haspopup="menu"
++        aria-expanded={isOpen}
++        aria-label={`Actions for booking ${booking.booking_no}`}
++      >
++        <MoreHorizontal size={14} /> <span>Select</span>
++      </button>
+       {isOpen && (
+-        <div className="dropdown">
+-          <button onClick={() => { onClose(); onView(booking); }}>
++        <div className="dropdown" role="menu">
++          <button type="button" role="menuitem" onClick={() => { onClose(); onView(booking); }}>
+             <Eye size={12} style={{ marginRight: 6 }} /> View
+           </button>
+-          <button onClick={() => { onClose(); onEdit(booking); }}>
++          <button type="button" role="menuitem" onClick={() => { onClose(); onEdit(booking); }}>
+             <Pencil size={12} style={{ marginRight: 6 }} /> Update
+           </button>
+           {booking.status_name === 'Under Review' && (
+-            <button onClick={() => { onClose(); onDispatch(booking); }} style={{ color: '#059669' }}>
++            <button type="button" role="menuitem" onClick={() => { onClose(); onDispatch(booking); }} style={{ color: '#059669' }}>
+               ✓ Dispatch
+             </button>
+           )}
+@@ -490,16 +503,16 @@ function ActionMenu({ booking, onOpen, onClose, isOpen, onView, onEdit, onApprov
+             </button>
+           )} */}
+           {booking.status_name === 'Dispatched' && (
+-            <button onClick={() => { onClose(); onDeliver(booking); }} style={{ color: '#059669' }}>
++            <button type="button" role="menuitem" onClick={() => { onClose(); onDeliver(booking); }} style={{ color: '#059669' }}>
+               ✓ Deliver
+             </button>
+           )}
+           {booking.status_name === 'Delivered' && (
+-            <button onClick={() => { onClose(); onComplete(booking); }} style={{ color: '#059669' }}>
++            <button type="button" role="menuitem" onClick={() => { onClose(); onComplete(booking); }} style={{ color: '#059669' }}>
+               ✓ Complete
+             </button>
+           )}
+-          <button className="danger" onClick={() => { onClose(); onCancel(booking); }}>
++          <button type="button" role="menuitem" className="danger" onClick={() => { onClose(); onCancel(booking); }}>
+             <X size={12} style={{ marginRight: 6 }} /> Cancel
+           </button>
+         </div>
+@@ -687,35 +700,65 @@ export default function BookingsList() {
+   if (loading) return <div className="loading"><Loader2 className="animate-spin" size={20} /> Loading bookings…</div>;
+ 
+   return (
+-    <>
+-      <div className="page-header">
++    <div className="booking-management-page">
++      <header className="page-header booking-management-header">
+         <div>
+           <div className="breadcrumb">Operations / Bookings</div>
+           <h2>Bookings</h2>
+-          <div style={{ color: '#6b7280', fontSize: 13 }}>
++          <div className="booking-management-subtitle">
+             {filtered.length} of {total} total · {statuses.length} statuses
+           </div>
+         </div>
+-        <div>
+-          <button className="btn btn-primary" onClick={handleAdd}>
+-            <Plus size={15} /> New Booking
+-          </button>
++        <button className="btn btn-primary" type="button" onClick={handleAdd}>
++          <Plus size={15} /> New Booking
++        </button>
++      </header>
++
++      {toast && (
++        <div className="alert alert-success booking-management-toast" role="status" aria-live="polite">
++          {toast}
+         </div>
+-      </div>
++      )}
+ 
+-      {toast && <div className="alert alert-success" style={{ marginBottom: 14 }}>{toast}</div>}
++      <div className="booking-management-summary" aria-label="Booking status summary">
++        {[
++          ['All bookings', all.length, 'all'],
++          ['Under review', all.filter((row) => row.status_name === 'Under Review').length, 'Under Review'],
++          ['Dispatched', all.filter((row) => row.status_name === 'Dispatched').length, 'Dispatched'],
++          ['Delivered', all.filter((row) => row.status_name === 'Delivered').length, 'Delivered'],
++          ['Completed', all.filter((row) => row.status_name === 'Completed').length, 'Completed'],
++        ].map(([label, count, key]) => (
++          <button
++            type="button"
++            key={key}
++            className={`booking-summary-item${activeTab === key ? ' active' : ''}`}
++            onClick={() => setActiveTab(key)}
++            aria-pressed={activeTab === key}
++          >
++            <span>{label}</span>
++            <strong>{count}</strong>
++          </button>
++        ))}
++      </div>
+ 
+-      <div className="tabs">
++      {/* <div className="tabs booking-management-tabs" aria-label="Filter bookings by status">
+         {tabs.map(t => (
+-          <button key={t.key} className={activeTab === t.key ? 'active' : ''} onClick={() => setActiveTab(t.key)}>
+-            {t.label} <span style={{ opacity: 0.75, marginLeft: 4 }}>({t.count})</span>
++          <button
++            key={t.key}
++            type="button"
++            className={activeTab === t.key ? 'active' : ''}
++            onClick={() => setActiveTab(t.key)}
++            aria-pressed={activeTab === t.key}
++          >
++            {t.label} <span className="booking-tab-count">({t.count})</span>
+           </button>
+         ))}
+-      </div>
++      </div> */}
+ 
+-      <div className="card">
++      <div className="card booking-management-card">
+         <div className="table-toolbar">
+-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
++          <label className="booking-search">
++            <span className="sr-only">Search bookings</span>
+             <Search size={14} color="#6b7280" />
+             <input
+               type="text"
+@@ -724,12 +767,17 @@ export default function BookingsList() {
+               value={search}
+               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+             />
+-          </div>
+-          <div style={{ display: 'flex', gap: 8 }}>
+-            <select value={perPage} onChange={(e) => setPerPage(Number(e.target.value))}>
++          </label>
++          <label className="booking-page-size">
++            <span>Rows</span>
++            <select
++              value={perPage}
++              onChange={(e) => setPerPage(Number(e.target.value))}
++              aria-label="Bookings per page"
++            >
+               {[10, 25, 50, 100].map(n => <option key={n} value={n}>{n} / page</option>)}
+             </select>
+-          </div>
++          </label>
+         </div>
+ 
+         <div className="table-wrap">
+@@ -752,13 +800,18 @@ export default function BookingsList() {
+             </thead>
+             <tbody>
+               {current.length === 0 && (
+-                <tr><td colSpan={10} className="empty-row">No bookings match the current filters.</td></tr>
++                <tr><td colSpan={12} className="empty-row">
++                  <div className="booking-empty-state">
++                    <strong>No bookings found</strong>
++                    <span>Try another status or clear the search text.</span>
++                  </div>
++                </td></tr>
+               )}
+               {current.map(b => (
+                 <tr key={b.booking_id}>
+-                  <td data-label="Booking No" style={{ fontWeight: 600, color: '#2563eb' }}>{b.booking_no}</td>
+-                  <td data-label="Delivery Date" style={{ whiteSpace: 'nowrap', color: '#6b7280' }}>
+-                    {b.created_at ? new Date(b.created_at).toLocaleDateString() : '—'}
++                  <td data-label="Booking No" className="booking-number-cell">{b.booking_no}</td>
++                  <td data-label="Delivery Date" className="booking-date-cell">
++                    {b.delivery_date ? new Date(`${b.delivery_date}T00:00:00`).toLocaleDateString() : '—'}
+                   </td>
+                   <td data-label="Customer">{b.customer_name || '—'}</td>
+                   <td data-label="Type">{b.booking_type || '—'}</td>
+@@ -797,7 +850,7 @@ export default function BookingsList() {
+           </table>
+         </div>
+ 
+-        <div className="pagination">
++        <div className="pagination" aria-label="Booking pagination">
+           <div>
+             Showing {current.length === 0 ? 0 : ((page - 1) * perPage + 1)} – {Math.min(page * perPage, filtered.length)} of {filtered.length}
+           </div>
+@@ -901,6 +954,6 @@ export default function BookingsList() {
+           saving={completeSaving}
+         />
+       )}
+-    </>
++    </div>
+   );
+ }
+diff --git a/frontend/src/components/Reports.jsx b/frontend/src/components/Reports.jsx
+index 3a59c26..d9cc3da 100644
+--- a/frontend/src/components/Reports.jsx
++++ b/frontend/src/components/Reports.jsx
+@@ -260,7 +260,7 @@ function hasBookingFilters(filters) {
+ function matchesBookingStatus(row, status) {
+   if (status === 'all') return true;
+   if (status === 'aging') {
+-    const today = new Date().toLocaleDateString('en-CA');
++    const today = new Date().toISOString().slice(0, 10);
+     return row.delivery_date && row.delivery_date < today
+       && !['Completed', 'Cancelled', 'Declined'].includes(row.status_name);
+   }
+diff --git a/frontend/src/components/Sidebar.jsx b/frontend/src/components/Sidebar.jsx
+index 710a4f9..d7423b3 100644
+--- a/frontend/src/components/Sidebar.jsx
++++ b/frontend/src/components/Sidebar.jsx
+@@ -1,4 +1,4 @@
+-import React, { useState } from 'react';
++import React, { useEffect, useState } from 'react';
+ import { NavLink, useNavigate } from 'react-router-dom';
+ import { useAuth } from '../context/AuthContext.jsx';
+ import {
+@@ -33,6 +33,15 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
+   const navigate = useNavigate();
+   const [accountOpen, setAccountOpen] = useState(false);
+ 
++  useEffect(() => {
++    if (!isOpen) return undefined;
++    const handleEscape = (event) => {
++      if (event.key === 'Escape') onClose();
++    };
++    document.addEventListener('keydown', handleEscape);
++    return () => document.removeEventListener('keydown', handleEscape);
++  }, [isOpen, onClose]);
++
+   const handleLogout = async () => {
+     await logout();
+     navigate('/login', { replace: true });
+@@ -40,7 +49,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
+ 
+   return (
+     <>
+-    <aside className={`sidebar${isOpen ? ' sidebar-open' : ''}`}>
++    <aside className={`sidebar${isOpen ? ' sidebar-open' : ''}`} aria-label="Primary navigation">
+       <div className="sidebar-brand">
+         <img src="/logo.png" alt="Reileo Logistics Services" />
+         <button
+@@ -52,7 +61,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
+           <X size={18} />
+         </button>
+       </div>
+-      <nav className="sidebar-nav">
++      <nav className="sidebar-nav" aria-label="Application pages">
+         {NAV.map(({ to, label, Icon }) => (
+           <NavLink key={to} to={to} onClick={onClose}>
+             <Icon size={16} /> <span>{label}</span>
+@@ -64,6 +73,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
+           type="button"
+           className="sidebar-account-trigger"
+           onClick={() => { setAccountOpen(true); onClose(); }}
++          aria-haspopup="dialog"
+         >
+           <UserCog size={15} />
+           <span>
+@@ -71,7 +81,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
+             <span className="u-role">Manage account</span>
+           </span>
+         </button>
+-        <button onClick={handleLogout}>
++        <button type="button" onClick={handleLogout}>
+           <LogOut size={12} style={{ verticalAlign: -2, marginRight: 6 }} />
+           Logout
+         </button>
+diff --git a/frontend/src/styles.css b/frontend/src/styles.css
+index b5fe89b..c2e4249 100644
+--- a/frontend/src/styles.css
++++ b/frontend/src/styles.css
+@@ -1,19 +1,117 @@
++:root {
++  --color-primary: #2563eb;
++  --color-primary-hover: #1d4ed8;
++  --color-primary-soft: #eff6ff;
++  --color-secondary: #475569;
++  --color-accent: #ea580c;
++  --color-background: #f3f4f6;
++  --color-surface: #ffffff;
++  --color-surface-subtle: #f8fafc;
++  --color-text: #0f172a;
++  --color-text-secondary: #475569;
++  --color-muted: #64748b;
++  --color-border: #e2e8f0;
++  --color-border-strong: #cbd5e1;
++  --color-success: #166534;
++  --color-success-soft: #dcfce7;
++  --color-warning: #92400e;
++  --color-warning-soft: #fef3c7;
++  --color-error: #991b1b;
++  --color-error-soft: #fef2f2;
++  --color-info: #1e40af;
++  --color-info-soft: #dbeafe;
++  --font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
++  --font-size-xs: 12px;
++  --font-size-sm: 13px;
++  --font-size-base: 14px;
++  --font-size-lg: 16px;
++  --font-size-xl: 20px;
++  --font-size-2xl: 24px;
++  --space-1: 4px;
++  --space-2: 8px;
++  --space-3: 12px;
++  --space-4: 16px;
++  --space-5: 20px;
++  --space-6: 24px;
++  --radius-sm: 6px;
++  --radius-md: 8px;
++  --radius-lg: 10px;
++  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05);
++  --shadow-dropdown: 0 8px 20px rgba(15, 23, 42, 0.12);
++  --shadow-modal: 0 20px 50px rgba(15, 23, 42, 0.22);
++  --motion-fast: 150ms;
++  --motion-base: 200ms;
++  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.18);
++}
++
+ * { box-sizing: border-box; }
+-html, body, #root { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1f2937; background: #f3f4f6; }
++html, body, #root {
++  margin: 0;
++  padding: 0;
++  height: 100%;
++  font-family: var(--font-family);
++  color: var(--color-text-secondary);
++  background: var(--color-background);
++  -webkit-font-smoothing: antialiased;
++  text-rendering: optimizeLegibility;
++}
++
++button, input, select, textarea { font-family: inherit; }
++button { transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, box-shadow var(--motion-fast) ease; }
++button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
++
++:where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
++  outline: 2px solid var(--color-primary);
++  outline-offset: 2px;
++}
+ 
+-.loading { display: grid; place-items: center; height: 100vh; font-size: 14px; color: #6b7280; }
++.sr-only,
++.skip-link:not(:focus) {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  padding: 0;
++  margin: -1px;
++  overflow: hidden;
++  clip: rect(0, 0, 0, 0);
++  white-space: nowrap;
++  border: 0;
++}
++
++.skip-link:focus {
++  position: fixed;
++  top: 8px;
++  left: 8px;
++  z-index: 2000;
++  padding: 10px 14px;
++  border-radius: var(--radius-md);
++  background: var(--color-surface);
++  color: var(--color-primary);
++  box-shadow: var(--shadow-dropdown);
++  font-weight: 700;
++  text-decoration: none;
++}
++
++.loading {
++  display: grid;
++  place-items: center;
++  min-height: 120px;
++  height: 100%;
++  gap: 8px;
++  font-size: var(--font-size-base);
++  color: var(--color-muted);
++}
+ 
+ /* ---------------- App layout ---------------- */
+ .app-layout { display: flex; height: 100vh; width: 100vw; max-width: 100vw; overflow: hidden; }
+ .main-content {
+   flex: 1 1 auto;
+   height: 100vh;
+-  padding: 16px 24px;
++  padding: var(--space-4) var(--space-6);
+   overflow: hidden;
+   display: flex;
+   flex-direction: column;
+ }
+-A
+ /* make any page routed inside main: fills without triggering body scrollbar */
+ .main-content > * { max-width: 100%; }
+ .page-shell {
+@@ -26,7 +124,7 @@ A
+ 
+ /* ---------------- Sidebar ---------------- */
+ .sidebar {
+-  width: 240px; background: #0f172a; color: #e2e8f0;
++  width: 248px; background: #0f172a; color: #e2e8f0;
+   display: flex; flex-direction: column;
+   flex-shrink: 0;
+ }
+@@ -45,10 +143,11 @@ A
+ .sidebar-nav a {
+   display: flex; align-items: center; gap: 10px;
+   color: #cbd5e1; text-decoration: none; padding: 10px 12px; border-radius: 6px;
+-  font-size: 14px;
++  font-size: var(--font-size-base);
++  min-height: 40px;
+ }
+ .sidebar-nav a:hover { background: #1e293b; color: white; }
+-.sidebar-nav a.active { background: #2563eb; color: white; }
++.sidebar-nav a.active { background: var(--color-primary); color: white; box-shadow: inset 3px 0 0 #93c5fd; }
+ .sidebar-user {
+   border-top: 1px solid #1e293b; padding: 14px 16px; font-size: 13px;
+ }
+@@ -101,21 +200,22 @@ A
+ .form-group { margin-bottom: 14px; }
+ .form-group label { display: block; font-size: 13px; color: #334155; margin-bottom: 5px; font-weight: 500; }
+ .form-group input, .form-group select, .form-group textarea {
+-  width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 6px;
+-  font-size: 14px; background: white; font-family: inherit;
++  width: 100%; min-height: 40px; padding: 9px 11px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm);
++  font-size: var(--font-size-base); background: var(--color-surface); font-family: inherit;
+ }
+ .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+-  outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
++  outline: none; border-color: var(--color-primary); box-shadow: var(--focus-ring);
+ }
+ .btn {
+   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+-  padding: 9px 16px; border-radius: 6px; border: none; cursor: pointer;
+-  font-size: 14px; font-weight: 500; transition: all 0.15s; font-family: inherit;
+-}
+-.btn-primary { background: #2563eb; color: white; }
+-.btn-primary:hover { background: #1d4ed8; }
+-.btn-secondary { background: #e5e7eb; color: #374151; }
+-.btn-secondary:hover { background: #d1d5db; }
++  min-height: 40px; padding: 9px 16px; border-radius: var(--radius-sm); border: 1px solid transparent;
++  cursor: pointer; font-size: var(--font-size-base); font-weight: 600;
++  transition: all var(--motion-base); font-family: inherit;
++}
++.btn-primary { background: var(--color-primary); color: white; }
++.btn-primary:hover { background: var(--color-primary-hover); }
++.btn-secondary { background: var(--color-surface); color: var(--color-text-secondary); border-color: var(--color-border-strong); }
++.btn-secondary:hover { background: var(--color-surface-subtle); border-color: #94a3b8; }
+ .btn-danger { background: #dc2626; color: white; }
+ .btn-danger:hover { background: #b91c1c; }
+ .btn-success { background: #16a34a; color: white; }
+@@ -124,12 +224,44 @@ A
+ .btn-ghost:hover { background: #f3f4f6; color: #111827; }
+ .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+ .btn-block { width: 100%; }
+-.alert { padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 14px; }
+-.alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+-.alert-success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
++.alert { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); font-size: var(--font-size-sm); margin-bottom: var(--space-4); }
++.alert-error { background: var(--color-error-soft); color: var(--color-error); border: 1px solid #fecaca; }
++.alert-success { background: #f0fdf4; color: var(--color-success); border: 1px solid #bbf7d0; }
+ .hint { color: #64748b; font-size: 12px; margin-top: 14px; padding: 10px; background: #f1f5f9; border-radius: 6px; }
+ .hint code { background: white; padding: 1px 5px; border-radius: 3px; font-family: 'Courier New', monospace; }
+ 
++input:not([type="checkbox"]):not([type="radio"]),
++select,
++textarea {
++  min-height: 38px;
++  border: 1px solid var(--color-border-strong);
++  border-radius: var(--radius-sm);
++  background: var(--color-surface);
++  color: var(--color-text);
++  font-size: var(--font-size-base);
++}
++
++input:not([type="checkbox"]):not([type="radio"]):disabled,
++select:disabled,
++textarea:disabled {
++  background: #f1f5f9;
++  color: #64748b;
++  cursor: not-allowed;
++}
++
++input:not([type="checkbox"]):not([type="radio"]):focus,
++select:focus,
++textarea:focus {
++  border-color: var(--color-primary);
++  box-shadow: var(--focus-ring);
++  outline: none;
++}
++
++input[type="checkbox"],
++input[type="radio"] {
++  accent-color: var(--color-primary);
++}
++
+ /* ---------------- Page header / toolbar ---------------- */
+ .page-header {
+   display: flex; justify-content: space-between; align-items: flex-start;
+@@ -154,22 +286,23 @@ A
+ 
+ /* ---------------- Table ---------------- */
+ .card {
+-  background: white;
+-  border-radius: 8px;
+-  border: 1px solid #e5e7eb;
++  background: var(--color-surface);
++  border-radius: var(--radius-md);
++  border: 1px solid var(--color-border);
++  box-shadow: var(--shadow-card);
+   display: flex;
+   flex-direction: column;
+   min-height: 0;
+   flex: 1 1 auto;
+ }
+ .table-toolbar {
+-  padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+-  flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #e5e7eb;
++  padding: var(--space-3) var(--space-4); display: flex; justify-content: space-between; align-items: center;
++  flex-wrap: wrap; gap: 10px; border-bottom: 1px solid var(--color-border);
+   flex-shrink: 0;
+ }
+ .search-input {
+-  padding: 7px 11px; border: 1px solid #d1d5db; border-radius: 6px;
+-  font-size: 13px; width: 260px; max-width: 100%;
++  padding: 7px 11px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm);
++  font-size: var(--font-size-sm); width: 260px; max-width: 100%;
+ }
+ .table-toolbar select {
+   padding: 7px 30px 7px 10px;
+@@ -191,10 +324,10 @@ A
+ }
+ .table-wrap { overflow: auto; flex: 1 1 auto; min-height: 0; }
+ table.data-table {
+-  width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.45;
++  width: 100%; border-collapse: collapse; font-size: var(--font-size-base); line-height: 1.45;
+ }
+ table.data-table th, table.data-table td {
+-  padding: 12px 14px; text-align: left; border-bottom: 1px solid #f1f5f9;
++  padding: 10px 14px; text-align: left; border-bottom: 1px solid #f1f5f9;
+   vertical-align: top;
+ }
+ table.data-table thead th {
+@@ -204,10 +337,11 @@ table.data-table thead th {
+   box-shadow: 0 1px 0 0 #e5e7eb;
+ }
+ table.data-table th {
+-  background: #f8fafc; color: #475569; font-weight: 600; font-size: 13px;
++  background: var(--color-surface-subtle); color: var(--color-text-secondary); font-weight: 600; font-size: var(--font-size-xs);
+   text-transform: uppercase; letter-spacing: 0.03em;
+ }
+-table.data-table tr:hover td { background: #fafbff; }
++table.data-table tbody tr:nth-child(even) td { background: #fbfdff; }
++table.data-table tr:hover td { background: var(--color-primary-soft); }
+ .empty-row { text-align: center; padding: 36px 10px; color: #94a3b8; }
+ 
+ .page-toolbar {
+@@ -222,14 +356,14 @@ table.data-table tr:hover td { background: #fafbff; }
+ .page-toolbar .alert { margin-bottom: 0; }
+ 
+ .badge {
+-  display: inline-block; padding: 3px 9px; border-radius: 999px;
+-  font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;
++  display: inline-flex; align-items: center; min-height: 24px; padding: 3px 9px; border-radius: 999px;
++  font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.025em;
+ }
+ .badge-default { background: #e5e7eb; color: #374151; }
+-.badge-info    { background: #dbeafe; color: #1e40af; }
+-.badge-warning { background: #fef3c7; color: #92400e; }
+-.badge-success { background: #dcfce7; color: #166534; }
+-.badge-danger  { background: #fee2e2; color: #991b1b; }
++.badge-info    { background: var(--color-info-soft); color: var(--color-info); }
++.badge-warning { background: var(--color-warning-soft); color: var(--color-warning); }
++.badge-success { background: var(--color-success-soft); color: var(--color-success); }
++.badge-danger  { background: #fee2e2; color: var(--color-error); }
+ .badge-muted   { background: #f1f5f9; color: #475569; }
+ 
+ /* Actions dropdown */
+@@ -240,20 +374,20 @@ table.data-table tr:hover td { background: #fafbff; }
+ }
+ .action-menu .dropdown {
+   position: absolute; right: 0; top: 100%; margin-top: 4px;
+-  background: white; border: 1px solid #e5e7eb; border-radius: 6px;
+-  min-width: 140px; box-shadow: 0 6px 18px rgba(0,0,0,0.08); z-index: 10;
++  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
++  min-width: 160px; box-shadow: var(--shadow-dropdown); z-index: 10;
+ }
+ .action-menu .dropdown button {
+   width: 100%; background: transparent; border: none; text-align: left;
+-  padding: 9px 12px; cursor: pointer; font-size: 14px; color: #374151;
++  padding: 9px 12px; cursor: pointer; font-size: var(--font-size-base); color: #374151;
+ }
+-.action-menu .dropdown button:hover { background: #f3f4f6; }
++.action-menu .dropdown button:hover { background: var(--color-primary-soft); }
+ .action-menu .dropdown button.danger { color: #dc2626; }
+ 
+ /* Pagination */
+ .pagination {
+   display: flex; align-items: center; justify-content: space-between;
+-  padding: 12px 16px; border-top: 1px solid #e5e7eb; font-size: 14px; color: #6b7280;
++  padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); font-size: var(--font-size-base); color: var(--color-muted);
+   flex-wrap: wrap; gap: 10px;
+   flex-shrink: 0;
+   background: #fafbfc;
+@@ -263,8 +397,8 @@ table.data-table tr:hover td { background: #fafbff; }
+ .pagination select { padding: 4px 7px; border: 1px solid #d1d5db; border-radius: 5px; }
+ .page-buttons { display: flex; gap: 4px; }
+ .page-buttons button {
+-  border: 1px solid #e5e7eb; background: white; padding: 5px 10px;
+-  border-radius: 5px; cursor: pointer; font-size: 14px;
++  border: 1px solid var(--color-border); background: var(--color-surface); min-width: 36px; min-height: 36px; padding: 5px 10px;
++  border-radius: var(--radius-sm); cursor: pointer; font-size: var(--font-size-base);
+ }
+ .page-buttons button.active { background: #2563eb; color: white; border-color: #2563eb; }
+ .page-buttons button:disabled { opacity: 0.4; cursor: not-allowed; }
+@@ -332,8 +466,8 @@ table.data-table tr:hover td { background: #fafbff; }
+ .dashboard-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+ .dashboard-card {
+   display: flex; align-items: flex-start; gap: 14px; min-width: 0; padding: 20px;
+-  border: 1px solid #e5e7eb; border-radius: 8px; background: white;
+-  box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
++  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface);
++  box-shadow: var(--shadow-card);
+ }
+ .dashboard-card-icon {
+   display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center;
+@@ -350,7 +484,7 @@ table.data-table tr:hover td { background: #fafbff; }
+ }
+ .dashboard-panel {
+   min-width: 0; padding: 18px; border: 1px solid #e5e7eb;
+-  border-radius: 8px; background: white; box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
++  border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-card);
+ }
+ .dashboard-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+ .dashboard-panel-title { display: flex; align-items: center; gap: 10px; color: #2563eb; }
+@@ -571,11 +705,11 @@ table.data-table tr:hover td { background: #fafbff; }
+   gap: 78px 80px; padding: 12px 0;
+ }
+ .report-card {
+-  min-height: 214px; padding: 0 16px 18px; background: white; border: 1px solid #2563eb;
+-  border-radius: 4px; color: #1e3a5f; cursor: pointer; display: flex;
++  min-height: 214px; padding: 0 16px 18px; background: var(--color-surface); border: 1px solid var(--color-border);
++  border-radius: var(--radius-md); color: var(--color-text); cursor: pointer; display: flex;
+   flex-direction: column; align-items: center; transition: box-shadow .15s, transform .15s;
+ }
+-.report-card:hover { box-shadow: 0 8px 20px rgba(37, 99, 235, .14); transform: translateY(-2px); }
++.report-card:hover { border-color: #93c5fd; box-shadow: var(--shadow-dropdown); transform: translateY(-2px); }
+ .report-card-icon { display: grid; place-items: center; height: 118px; width: 100%; color: #2563eb; border-bottom: 1px solid #d1d5db; }
+ .report-card-title { margin-top: 17px; font-size: 14px; text-align: center; }
+ .report-card-description { margin-top: 8px; color: #1d4ed8; font-size: 13px; text-transform: uppercase; }
+@@ -711,6 +845,191 @@ table.data-table tr:hover td { background: #fafbff; }
+   padding: 16px 22px; background: white; border: 1px solid #e5e7eb;
+   border-radius: 6px; margin-bottom: 14px;
+ }
++.booking-management-page {
++  display: flex;
++  flex: 1 1 auto;
++  min-height: 0;
++  flex-direction: column;
++  overflow: hidden;
++}
++.booking-management-header {
++  flex-shrink: 0;
++  align-items: center;
++  margin-bottom: var(--space-3);
++}
++.booking-management-header h2 {
++  font-size: var(--font-size-2xl);
++  color: var(--color-text);
++}
++.booking-management-subtitle {
++  color: var(--color-muted);
++  font-size: var(--font-size-sm);
++}
++.booking-management-toast {
++  flex-shrink: 0;
++  margin-bottom: var(--space-3);
++}
++.booking-management-summary {
++  display: grid;
++  grid-template-columns: repeat(5, minmax(110px, 1fr));
++  gap: var(--space-2);
++  flex-shrink: 0;
++  margin-bottom: var(--space-3);
++}
++.booking-summary-item {
++  display: flex;
++  min-height: 64px;
++  align-items: center;
++  justify-content: space-between;
++  gap: var(--space-3);
++  padding: var(--space-3) var(--space-4);
++  border: 1px solid var(--color-border);
++  border-radius: var(--radius-md);
++  background: var(--color-surface);
++  color: var(--color-text-secondary);
++  box-shadow: var(--shadow-card);
++  font: inherit;
++  text-align: left;
++}
++.booking-summary-item span {
++  color: var(--color-muted);
++  font-size: var(--font-size-sm);
++  font-weight: 600;
++}
++.booking-summary-item strong {
++  color: var(--color-text);
++  font-size: var(--font-size-xl);
++  line-height: 1;
++}
++.booking-summary-item:hover {
++  border-color: #93c5fd;
++  background: var(--color-primary-soft);
++}
++.booking-summary-item.active {
++  border-color: var(--color-primary);
++  box-shadow: 0 0 0 1px var(--color-primary);
++}
++.booking-management-tabs {
++  flex-shrink: 0;
++  margin-bottom: var(--space-3);
++  border-radius: var(--radius-md);
++}
++.booking-tab-count {
++  margin-left: var(--space-1);
++  opacity: 0.75;
++}
++.booking-management-card {
++  min-height: 0;
++}
++.booking-search {
++  display: flex;
++  flex: 1 1 320px;
++  max-width: 420px;
++  align-items: center;
++  gap: var(--space-2);
++}
++.booking-search .search-input {
++  width: 100%;
++  height: 40px;
++}
++.booking-page-size {
++  display: flex;
++  align-items: center;
++  gap: var(--space-2);
++  color: var(--color-muted);
++  font-size: var(--font-size-sm);
++  font-weight: 600;
++}
++.booking-page-size select {
++  height: 40px;
++  min-width: 108px;
++}
++.booking-number-cell {
++  color: var(--color-primary);
++  font-weight: 700;
++}
++.booking-date-cell {
++  color: var(--color-muted);
++  white-space: nowrap;
++}
++.booking-empty-state {
++  display: flex;
++  min-height: 120px;
++  align-items: center;
++  justify-content: center;
++  flex-direction: column;
++  gap: 6px;
++}
++.booking-empty-state strong {
++  color: var(--color-text-secondary);
++  font-size: var(--font-size-lg);
++}
++.booking-empty-state span {
++  color: var(--color-muted);
++  font-size: var(--font-size-sm);
++}
++@media (max-width: 1100px) {
++  .booking-management-summary {
++    grid-template-columns: repeat(3, minmax(150px, 1fr));
++  }
++}
++@media (max-width: 768px) {
++  .booking-management-page {
++    overflow-y: auto;
++  }
++  .booking-management-header {
++    align-items: center;
++  }
++  .booking-management-header .btn {
++    flex: 0 0 auto;
++  }
++  .booking-management-summary {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++  }
++  .booking-summary-item {
++    min-height: 58px;
++  }
++  .booking-management-tabs {
++    overflow-x: auto;
++  }
++  .booking-search {
++    flex-basis: 220px;
++  }
++  .booking-management-card .table-wrap {
++    overflow: visible;
++  }
++}
++@media (max-width: 480px) {
++  .booking-management-header {
++    align-items: flex-start;
++  }
++  .booking-management-header .btn {
++    width: 100%;
++  }
++  .booking-management-summary {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++  }
++  .booking-summary-item {
++    min-height: 56px;
++    padding: var(--space-3);
++  }
++  .booking-summary-item span {
++    max-width: 82px;
++  }
++  .booking-search,
++  .booking-page-size {
++    width: 100%;
++  }
++  .booking-search {
++    max-width: none;
++  }
++  .booking-page-size select {
++    flex: 1;
++  }
++  .booking-management-card .table-toolbar {
++    align-items: stretch;
++  }
++}
+ .booking-page-title h2 { margin: 0; font-size: 20px; color: #334155; font-weight: 600; }
+ .btn-ghost-booking {
+   background: transparent; color: #334155; border: 1px solid transparent;
+@@ -972,19 +1291,20 @@ table.data-table tr:hover td { background: #fafbff; }
+ .modal-overlay {
+   position: fixed;
+   inset: 0;
+-  background: rgba(15, 23, 42, 0.5);
++  background: rgba(15, 23, 42, 0.48);
+   display: grid;
+   place-items: center;
+   z-index: 1000;
+-  padding: 20px;
+-  backdrop-filter: blur(2px);
++  padding: var(--space-5);
++  backdrop-filter: blur(3px);
+ }
+ .modal-card {
+-  background: white;
+-  border-radius: 10px;
++  background: var(--color-surface);
++  border-radius: var(--radius-lg);
+   width: 100%;
+   max-width: 480px;
+-  box-shadow: 0 20px 50px rgba(0,0,0,0.25);
++  border: 1px solid var(--color-border);
++  box-shadow: var(--shadow-modal);
+   display: flex;
+   flex-direction: column;
+   overflow: hidden;
+@@ -995,27 +1315,27 @@ table.data-table tr:hover td { background: #fafbff; }
+   to { transform: translateY(0) scale(1); opacity: 1; }
+ }
+ .modal-header {
+-  padding: 16px 20px;
+-  border-bottom: 1px solid #e5e7eb;
++  padding: var(--space-4) var(--space-5);
++  border-bottom: 1px solid var(--color-border);
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
+ }
+ .modal-header h3 {
+   margin: 0;
+-  font-size: 16px;
+-  color: #0f172a;
++  font-size: var(--font-size-lg);
++  color: var(--color-text);
+ }
+ .modal-body {
+-  padding: 20px;
++  padding: var(--space-5);
+ }
+ .modal-footer {
+-  padding: 14px 20px;
+-  border-top: 1px solid #e5e7eb;
++  padding: var(--space-3) var(--space-5);
++  border-top: 1px solid var(--color-border);
+   display: flex;
+   justify-content: flex-end;
+   gap: 10px;
+-  background: #f8fafc;
++  background: var(--color-surface-subtle);
+ }
+ .account-modal { max-height: calc(100vh - 40px); overflow-y: auto; }
+ .account-profile-heading { text-align: center; margin-bottom: 22px; }
+@@ -1070,11 +1390,12 @@ table.data-table tr:hover td { background: #fafbff; }
+ 
+ /* Modal - Generic (alias for .modal-card) */
+ .modal {
+-  background: white;
+-  border-radius: 10px;
++  background: var(--color-surface);
++  border: 1px solid var(--color-border);
++  border-radius: var(--radius-lg);
+   width: 100%;
+   max-width: 480px;
+-  box-shadow: 0 20px 50px rgba(0,0,0,0.25);
++  box-shadow: var(--shadow-modal);
+   display: flex;
+   flex-direction: column;
+   overflow: hidden;
+@@ -1377,3 +1698,686 @@ table.data-table tr:hover td { background: #fafbff; }
+   .dashboard-card-value { font-size: 20px; }
+   .pagination { font-size: 11px; }
+ }
++
++/* Shared foundation states */
++.empty-state,
++.page-placeholder,
++.dashboard-empty,
++.logs-empty,
++.payroll-empty {
++  color: var(--color-muted);
++}
++
++.empty-state {
++  display: grid;
++  place-items: center;
++  min-height: 160px;
++  text-align: center;
++}
++
++@media (prefers-reduced-motion: reduce) {
++  *,
++  *::before,
++  *::after {
++    scroll-behavior: auto !important;
++    animation-duration: 0.01ms !important;
++    animation-iteration-count: 1 !important;
++    transition-duration: 0.01ms !important;
++  }
++}
++
++/* Phase 4: shared interaction and responsive polish */
++button,
++a,
++input,
++select,
++textarea,
++.card,
++.dashboard-card,
++.dashboard-panel,
++.shortcut-card,
++.report-card,
++.action-menu .dropdown {
++  transition-duration: var(--motion-base);
++  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
++}
++
++.btn:active:not(:disabled),
++.action-menu > button:active,
++.tabs button:active,
++.page-buttons button:active:not(:disabled),
++.booking-summary-item:active,
++.payroll-pagination button:active:not(:disabled) {
++  transform: translateY(1px);
++}
++
++.btn-primary:active:not(:disabled) {
++  background: #1e40af;
++  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.16);
++}
++
++.btn-secondary:active:not(:disabled),
++.btn-ghost:active:not(:disabled) {
++  background: #e2e8f0;
++}
++
++input:not([type="checkbox"]):not([type="radio"]),
++select,
++textarea {
++  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease, background-color var(--motion-fast) ease;
++}
++
++.action-menu .dropdown {
++  animation: dropdownIn 120ms cubic-bezier(0.2, 0, 0, 1);
++  transform-origin: top right;
++}
++
++@keyframes dropdownIn {
++  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
++  to { opacity: 1; transform: translateY(0) scale(1); }
++}
++
++.modal-overlay,
++.payroll-modal-backdrop,
++.report-modal-backdrop {
++  animation: overlayIn 160ms ease-out;
++}
++
++@keyframes overlayIn {
++  from { opacity: 0; }
++  to { opacity: 1; }
++}
++
++.modal-card,
++.modal,
++.payroll-modal,
++.report-download-modal {
++  animation: dialogIn 180ms cubic-bezier(0.2, 0, 0, 1);
++}
++
++@keyframes dialogIn {
++  from { opacity: 0; transform: translateY(8px) scale(0.985); }
++  to { opacity: 1; transform: translateY(0) scale(1); }
++}
++
++.alert {
++  animation: toastIn 180ms cubic-bezier(0.2, 0, 0, 1);
++}
++
++@keyframes toastIn {
++  from { opacity: 0; transform: translateY(-5px); }
++  to { opacity: 1; transform: translateY(0); }
++}
++
++.animate-spin {
++  animation-duration: 800ms;
++}
++
++table.data-table tbody tr {
++  transition: background-color var(--motion-fast) ease;
++}
++
++@media (hover: hover) {
++  .card,
++  .dashboard-card,
++  .dashboard-panel,
++  .shortcut-card,
++  .report-card {
++    transition: border-color var(--motion-base) ease, box-shadow var(--motion-base) ease, transform var(--motion-base) ease;
++  }
++
++  table.data-table tbody tr:hover td {
++    background: #f8fbff;
++  }
++}
++
++.sidebar-overlay {
++  border: 0;
++  border-radius: 0;
++  padding: 0;
++  cursor: pointer;
++  transition: opacity var(--motion-base) ease;
++}
++
++.sidebar-overlay.sidebar-overlay-visible {
++  animation: overlayIn 180ms ease-out;
++}
++
++.sidebar-nav a,
++.sidebar-account-trigger,
++.sidebar-user button {
++  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
++}
++
++.sidebar-nav a:active,
++.sidebar-user button:active {
++  background: #334155;
++  transform: translateY(1px);
++}
++
++.tabs button,
++.booking-report-status-tabs button {
++  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
++}
++
++.tabs button:active,
++.booking-report-status-tabs button:active,
++.booking-summary-item:active {
++  filter: brightness(0.98);
++}
++
++.page-header,
++.table-toolbar,
++.modal-header,
++.modal-footer,
++.payroll-modal-header,
++.report-modal-header {
++  scroll-margin-top: 16px;
++}
++
++@media (max-width: 768px) {
++  .sidebar {
++    will-change: transform;
++  }
++
++  .modal-card,
++  .modal,
++  .payroll-modal,
++  .report-download-modal {
++    max-height: calc(100dvh - 16px);
++  }
++
++  .modal-overlay,
++  .payroll-modal-backdrop,
++  .report-modal-backdrop {
++    padding: 8px;
++  }
++
++  .modal-body,
++  .payroll-modal,
++  .report-download-modal {
++    overscroll-behavior: contain;
++  }
++
++  .table-wrap {
++    -webkit-overflow-scrolling: touch;
++  }
++
++  .main-content {
++    min-width: 0;
++  }
++}
++
++@media (max-width: 480px) {
++  .modal-header,
++  .modal-footer,
++  .payroll-modal-header,
++  .report-modal-header {
++    padding-right: 12px;
++    padding-left: 12px;
++  }
++
++  .modal-footer {
++    position: sticky;
++    bottom: 0;
++    z-index: 2;
++  }
++
++  .page-header .btn,
++  .booking-management-header .btn,
++  .table-toolbar select,
++  .booking-page-size,
++  .booking-search {
++    max-width: 100%;
++  }
++}
++
++/* Batch page redesign: consistent enterprise presentation */
++.main-content {
++  background:
++    radial-gradient(circle at top right, rgba(37, 99, 235, 0.035), transparent 240px),
++    var(--color-background);
++}
++
++.page-header {
++  min-height: 68px;
++  align-items: center;
++  margin-bottom: var(--space-4);
++  padding: 14px 16px;
++  border: 1px solid var(--color-border);
++  border-radius: var(--radius-md);
++  background: var(--color-surface);
++  box-shadow: var(--shadow-card);
++}
++
++.page-header h2 {
++  color: var(--color-text);
++  font-size: var(--font-size-2xl);
++  line-height: 1.15;
++  letter-spacing: -0.02em;
++}
++
++.page-header .breadcrumb {
++  margin-bottom: 3px;
++  color: var(--color-muted);
++  font-size: var(--font-size-xs);
++  font-weight: 600;
++  text-transform: uppercase;
++  letter-spacing: 0.04em;
++}
++
++.card,
++.dashboard-card,
++.dashboard-panel,
++.payroll-summary-card,
++.payroll-table-panel,
++.logs-card,
++.settings-sidebar,
++.report-filter-panel,
++.payroll-year-panel {
++  border-color: var(--color-border);
++  border-radius: var(--radius-md);
++  box-shadow: var(--shadow-card);
++}
++
++.table-toolbar,
++.dashboard-panel-header,
++.payroll-table-header,
++.report-filter-actions,
++.logs-filters {
++  background: rgba(248, 250, 252, 0.72);
++}
++
++.tabs,
++.booking-management-tabs {
++  padding: 5px;
++  border-radius: var(--radius-md);
++  background: var(--color-surface);
++  box-shadow: var(--shadow-card);
++}
++
++.tabs button {
++  min-height: 36px;
++  font-size: var(--font-size-sm);
++}
++
++.tabs button.active,
++.page-buttons button.active,
++.logs-pagination button.active {
++  background: var(--color-primary);
++  color: #fff;
++  border-color: var(--color-primary);
++}
++
++.badge {
++  border: 1px solid transparent;
++  line-height: 1.2;
++}
++
++.action-menu > button,
++.payroll-view-btn,
++.payroll-export-btn,
++.payroll-pagination button,
++.logs-pagination button,
++.back-btn {
++  min-height: 36px;
++  border-radius: var(--radius-sm);
++  font-weight: 600;
++  transition: all var(--motion-base);
++}
++
++.action-menu .dropdown {
++  min-width: 168px;
++  border-radius: var(--radius-md);
++  box-shadow: var(--shadow-dropdown);
++}
++
++.form-group input,
++.form-group select,
++.form-group textarea,
++.bf-field > input,
++.bf-field > select,
++.bf-field > textarea,
++.report-filter-grid input,
++.report-filter-grid select,
++.payroll-toolbar input,
++.payroll-toolbar select,
++.logs-field input,
++.logs-field select {
++  min-height: 40px;
++  border-color: var(--color-border-strong);
++  border-radius: var(--radius-sm);
++}
++
++.form-group input:focus,
++.form-group select:focus,
++.form-group textarea:focus,
++.bf-field > input:focus,
++.bf-field > select:focus,
++.bf-field > textarea:focus,
++.report-filter-grid input:focus,
++.report-filter-grid select:focus,
++.payroll-toolbar input:focus,
++.payroll-toolbar select:focus,
++.logs-field input:focus,
++.logs-field select:focus {
++  border-color: var(--color-primary);
++  box-shadow: var(--focus-ring);
++  outline: none;
++}
++
++table.data-table tbody tr:nth-child(even) td {
++  background: #fbfdff;
++}
++
++table.data-table tbody tr:hover td {
++  background: var(--color-primary-soft);
++}
++
++.empty-row,
++.dashboard-empty,
++.payroll-empty,
++.logs-empty {
++  background: var(--color-surface-subtle);
++  color: var(--color-muted);
++}
++
++.login-page {
++  background:
++    linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(30, 64, 175, 0.92)),
++    #0f172a;
++}
++
++.login-card {
++  border: 1px solid rgba(255, 255, 255, 0.7);
++  border-radius: var(--radius-lg);
++  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.28);
++}
++
++.login-card .logo-box {
++  border-radius: var(--radius-md);
++  background: var(--color-primary);
++}
++
++.home-shortcuts {
++  padding: var(--space-5) 0;
++}
++
++.home-shortcut-row {
++  gap: var(--space-4);
++}
++
++.shortcut-card {
++  min-height: 150px;
++  justify-content: center;
++  border: 1px solid var(--color-border);
++  border-radius: var(--radius-md);
++  background: var(--color-surface);
++  box-shadow: var(--shadow-card);
++}
++
++.shortcut-card:hover {
++  border-color: #93c5fd;
++  background: var(--color-primary-soft);
++  box-shadow: var(--shadow-dropdown);
++}
++
++.shortcut-icon {
++  width: 64px;
++  height: 64px;
++  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
++}
++
++.shortcut-label {
++  color: var(--color-primary);
++  font-size: var(--font-size-sm);
++}
++
++.dashboard-card,
++.dashboard-panel {
++  border-radius: var(--radius-md);
++}
++
++.dashboard-card {
++  padding: var(--space-5);
++}
++
++.dashboard-card-value,
++.dashboard-panel-title h3,
++.dashboard-summary-heading h3 {
++  letter-spacing: -0.01em;
++}
++
++.dashboard-date-filter {
++  min-height: 40px;
++  border-radius: var(--radius-sm);
++  border-color: var(--color-border-strong);
++  box-shadow: var(--shadow-card);
++}
++
++.payroll-summary-card,
++.payroll-table-panel,
++.payroll-year-panel,
++.logs-card,
++.report-card,
++.settings-sidebar {
++  border-radius: var(--radius-md);
++  box-shadow: var(--shadow-card);
++}
++
++.payroll-summary-card {
++  border-left: 3px solid #93c5fd;
++}
++
++.payroll-summary-deductions {
++  border-left-color: #fca5a5;
++}
++
++.payroll-summary-net {
++  border-left-color: #86efac;
++}
++
++.payroll-table th,
++.logs-table th,
++.payroll-detail-section th {
++  background: var(--color-surface-subtle);
++  color: var(--color-text-secondary);
++  font-weight: 700;
++}
++
++.reports-grid {
++  gap: var(--space-5);
++  padding: var(--space-4) 0;
++}
++
++.report-card {
++  min-height: 200px;
++  padding: 0 var(--space-4) var(--space-4);
++  border: 1px solid var(--color-border);
++  background: var(--color-surface);
++}
++
++.report-card-icon {
++  height: 112px;
++  border-bottom-color: var(--color-border);
++  color: var(--color-primary);
++}
++
++.report-card-title {
++  color: var(--color-text);
++  font-size: var(--font-size-base);
++  font-weight: 700;
++}
++
++.report-card-description {
++  color: var(--color-primary);
++  font-size: var(--font-size-xs);
++}
++
++.report-download-modal,
++.payroll-modal,
++.modal-card,
++.modal {
++  border: 1px solid var(--color-border);
++  border-radius: var(--radius-lg);
++  box-shadow: var(--shadow-modal);
++}
++
++.report-modal-header,
++.payroll-modal-header,
++.modal-header {
++  background: var(--color-surface);
++  color: var(--color-text);
++}
++
++.logs-card {
++  min-width: 0;
++  background: var(--color-surface);
++}
++
++.logs-page {
++  min-width: 0;
++  width: 100%;
++}
++
++.logs-card h2 {
++  color: var(--color-text);
++  font-weight: 700;
++}
++
++.logs-divider {
++  background: var(--color-border);
++}
++
++.logs-table-wrap,
++.payroll-table-wrap,
++.table-wrap,
++.report-table-wrap {
++  scrollbar-width: thin;
++  scrollbar-color: #cbd5e1 transparent;
++}
++
++.settings-sidebar-header {
++  background: var(--color-surface-subtle);
++  color: var(--color-text);
++}
++
++.settings-nav a {
++  min-height: 40px;
++  border-radius: var(--radius-sm);
++}
++
++.settings-nav a.active {
++  background: var(--color-primary-soft);
++  color: var(--color-primary);
++  box-shadow: inset 3px 0 0 var(--color-primary);
++}
++
++.modal-footer,
++.payroll-modal-footer,
++.form-actions {
++  background: var(--color-surface-subtle);
++}
++
++.modal-close,
++.payroll-modal-header button,
++.report-modal-header button {
++  width: 36px;
++  height: 36px;
++  border-radius: var(--radius-sm);
++}
++
++@media (max-width: 900px) {
++  .reports-grid,
++  .home-shortcut-row {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++  }
++
++  .dashboard-cards,
++  .payroll-summary-grid {
++    gap: var(--space-3);
++  }
++
++  .settings-layout {
++    gap: var(--space-3);
++  }
++}
++
++@media (max-width: 768px) {
++  .main-content {
++    background: var(--color-background);
++  }
++
++  .page-header {
++    min-height: 58px;
++    padding: 12px;
++  }
++
++  .page-header h2 {
++    font-size: 20px;
++  }
++
++  .reports-grid,
++  .home-shortcut-row,
++  .dashboard-cards,
++  .payroll-summary-grid {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++  }
++
++  .payroll-table-wrap,
++  .logs-table-wrap,
++  .report-table-wrap {
++    max-width: 100%;
++  }
++
++  .logs-filter-row {
++    width: 100%;
++  }
++
++  .logs-module-field,
++  .logs-filter-row .logs-field,
++  .logs-filter-row .logs-field select,
++  .logs-filter-row .logs-field input,
++  .logs-apply {
++    width: 100%;
++  }
++
++  .settings-layout {
++    overflow-y: auto;
++  }
++
++  .settings-sidebar {
++    max-height: 220px;
++  }
++}
++
++@media (max-width: 600px) {
++  .reports-grid,
++  .home-shortcut-row,
++  .dashboard-cards,
++  .payroll-summary-grid,
++  .dashboard-attention-columns,
++  .payroll-detail-columns {
++    grid-template-columns: 1fr;
++  }
++
++  .home-shortcut-row {
++    gap: var(--space-3);
++  }
++
++  .shortcut-card {
++    min-height: 120px;
++  }
++
++  .dashboard-card {
++    padding: var(--space-4);
++  }
++
++  .report-card {
++    min-height: 180px;
++  }
++
++  .login-card {
++    padding: 22px;
++  }
++}

@@ -11,12 +11,11 @@ import {
 } from 'lucide-react';
 import { dashboard } from '../services/api.js';
 
-function getLocalDate() {
+function getLocalMonth() {
   const today = new Date();
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, '0');
-  const day = String(today.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${year}-${month}`;
 }
 
 function formatDate(date) {
@@ -26,6 +25,16 @@ function formatDate(date) {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(`${date}T00:00:00Z`));
+}
+
+function formatPeriod(period, value) {
+  if (period === 'annual') return value;
+  const [year, month] = value.split('-').map(Number);
+  return new Intl.DateTimeFormat(undefined, {
+    year: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, 1)));
 }
 
 function formatTrips(value) {
@@ -74,17 +83,28 @@ function DashboardBookingList({ bookings, emptyLabel, returnTo }) {
 
 export default function Dashboard() {
   const location = useLocation();
-  const [selectedDate, setSelectedDate] = useState(getLocalDate);
+  const [period, setPeriod] = useState('monthly');
+  const [selectedPeriod, setSelectedPeriod] = useState('');
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const currentPeriod = period === 'monthly'
+    ? getLocalMonth()
+    : String(new Date().getFullYear());
+  const periodValue = selectedPeriod || currentPeriod;
+  const periodLabel = formatPeriod(period, periodValue);
+  const currentYear = new Date().getFullYear();
+  const availableYears = Array.from(
+    { length: currentYear - 1999 },
+    (_, index) => String(currentYear - index)
+  );
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
 
-    dashboard.summary(selectedDate)
+    dashboard.summary({ period, value: periodValue })
       .then((data) => {
         if (active) setSummary(data);
       })
@@ -101,38 +121,41 @@ export default function Dashboard() {
     return () => {
       active = false;
     };
-  }, [selectedDate]);
+  }, [period, periodValue]);
 
-  const currentSummary = summary?.selected_date === selectedDate ? summary : null;
-  const weekLabel = currentSummary
-    ? `${formatDate(currentSummary.week_start)} – ${formatDate(currentSummary.week_end)}`
-    : '';
+  const currentSummary =
+    summary?.period === period && summary?.period_value === periodValue
+      ? summary
+      : null;
+  const periodRange = currentSummary
+    ? `${formatDate(currentSummary.period_start)} – ${formatDate(currentSummary.period_end)}`
+    : periodLabel;
   const cards = [
     {
-      label: 'Daily Trips',
-      period: currentSummary ? formatDate(currentSummary.selected_date) : 'Selected date',
-      value: currentSummary ? formatTrips(currentSummary.daily_trips) : '—',
+      label: `${period === 'monthly' ? 'Monthly' : 'Annual'} Trips`,
+      period: periodRange,
+      value: currentSummary ? formatTrips(currentSummary.period_trips) : '—',
       Icon: Truck,
       color: '#2563eb',
     },
     {
-      label: 'Weekly Trips',
-      period: weekLabel || 'Selected week',
-      value: currentSummary ? formatTrips(currentSummary.weekly_trips) : '—',
-      Icon: Truck,
-      color: '#0891b2',
-    },
-    {
-      label: 'Daily Total Rates',
-      period: currentSummary ? formatDate(currentSummary.selected_date) : 'Selected date',
-      value: currentSummary ? formatRate(currentSummary.daily_total_rates) : '—',
+      label: `${period === 'monthly' ? 'Monthly' : 'Annual'} Total Rates`,
+      period: periodRange,
+      value: currentSummary ? formatRate(currentSummary.period_total_rates) : '—',
       Icon: Banknote,
       color: '#16a34a',
     },
     {
-      label: 'Weekly Total Rates',
-      period: weekLabel || 'Selected week',
-      value: currentSummary ? formatRate(currentSummary.weekly_total_rates) : '—',
+      label: 'Average Trips per Day',
+      period: periodRange,
+      value: currentSummary ? formatTrips(currentSummary.average_daily_trips) : '—',
+      Icon: Truck,
+      color: '#0891b2',
+    },
+    {
+      label: 'Average Rates per Day',
+      period: periodRange,
+      value: currentSummary ? formatRate(currentSummary.average_daily_rates) : '—',
       Icon: Banknote,
       color: '#7c3aed',
     },
@@ -150,18 +173,49 @@ export default function Dashboard() {
             Trips and billed rates by delivery date
           </div>
         </div>
-        <label className="dashboard-date-filter">
-          <CalendarDays size={18} aria-hidden="true" />
-          <span>Filter date</span>
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(event) => {
-              if (event.target.value) setSelectedDate(event.target.value);
-            }}
-            aria-label="Filter dashboard by date"
-          />
-        </label>
+        <div className="dashboard-period-filter" aria-label="Dashboard reporting period">
+          <div className="dashboard-period-toggle" role="group" aria-label="Choose reporting period">
+            <button
+              type="button"
+              className={period === 'monthly' ? 'active' : ''}
+              aria-pressed={period === 'monthly'}
+              onClick={() => { setPeriod('monthly'); setSelectedPeriod(''); }}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              className={period === 'annual' ? 'active' : ''}
+              aria-pressed={period === 'annual'}
+              onClick={() => { setPeriod('annual'); setSelectedPeriod(''); }}
+            >
+              Annual
+            </button>
+          </div>
+          <label className={`dashboard-period-select${selectedPeriod ? ' dashboard-period-selected' : ''}`}>
+            <CalendarDays size={18} aria-hidden="true" />
+            <span className="sr-only">Choose {period === 'monthly' ? 'month' : 'year'}</span>
+            {period === 'monthly' ? (
+              <input
+                type="month"
+                value={selectedPeriod}
+                onChange={(event) => setSelectedPeriod(event.target.value)}
+                aria-label="Choose month"
+              />
+            ) : (
+              <select
+                value={selectedPeriod}
+                onChange={(event) => setSelectedPeriod(event.target.value)}
+                aria-label="Choose year"
+              >
+                <option value="">Choose year</option>
+                {availableYears.map((year) => (
+                  <option value={year} key={year}>{year}</option>
+                ))}
+              </select>
+            )}
+          </label>
+        </div>
       </header>
 
       {error && <div className="dashboard-error" role="alert">{error}</div>}
@@ -222,7 +276,7 @@ export default function Dashboard() {
               <AlertTriangle size={18} />
               <div>
                 <h3 id="dashboard-attention-heading">Delivery attention</h3>
-                <span>Compared with {currentSummary ? formatDate(currentSummary.selected_date) : 'selected date'}</span>
+                <span>Compared with {currentSummary ? formatDate(currentSummary.reference_date) : 'today'}</span>
               </div>
             </div>
           </div>

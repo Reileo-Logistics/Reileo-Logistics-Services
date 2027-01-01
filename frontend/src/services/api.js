@@ -600,12 +600,12 @@ export const bookingDeliveryCrud = {
 export const bookingCompleteCrud = {
   get: (id) =>
     request(
-      `/booking_completed.php?id=${id}`
+      `/bookings_completed.php?id=${id}`
     ),
 
   complete: (bookingId, payload) =>
     request(
-      `/booking_completed.php?action=complete&id=${bookingId}`,
+      `/bookings_completed.php?action=complete&id=${bookingId}`,
       {
         method: 'POST',
         body: JSON.stringify(payload),
@@ -645,5 +645,8 @@ export const passwordReset = {
 
 export const dashboard = {
   stats: () => request('/dashboard.php?action=stats'),
-  summary: () => request('/dashboard.php?action=summary'),
+  summary: ({ period, value }) => {
+    const query = new URLSearchParams({ period, value }).toString();
+    return request(`/dashboard.php?action=summary&${query}`);
+  },
 };

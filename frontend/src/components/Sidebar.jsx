@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import {
   LayoutDashboard, Home, ClipboardList, Receipt, Car, Bell,
   AlertTriangle, Wrench, Package, Fuel, BarChart3, FileText, LogOut, Settings2, Users, UserCheck, UserCog, X, CircleDollarSign,
+  CircleHelp, BookOpen,
 } from 'lucide-react';
 import AccountManagementModal from './AccountManagementModal.jsx';
 
@@ -14,8 +15,8 @@ const NAV = [
   { to: '/customers',    label: 'Customers',        Icon: Users },
   { to: '/vendors',      label: 'Vendors',          Icon: Users },
   { to: '/personnel',    label: 'Personnel',        Icon: UserCheck },
-  { to: '/payroll', label: 'Payroll', Icon: CircleDollarSign },
-  { to: '/payroll-summary', label: 'Payroll Summary', Icon: Receipt },
+  // { to: '/payroll', label: 'Payroll', Icon: CircleDollarSign },
+  // { to: '/payroll-summary', label: 'Payroll Summary', Icon: Receipt },
   //{ to: '/billing',      label: 'Billing Mgmt',     Icon: Receipt },
   //{ to: '/assets',       label: 'Asset Mgmt',       Icon: Car },
   { to: '/vehicles',     label: 'Vehicles',         Icon: Car },
@@ -27,6 +28,8 @@ const NAV = [
   { to: '/reports',      label: 'Reports',          Icon: BarChart3 },
   { to: '/logs',         label: 'Logs',             Icon: FileText },
   { to: '/settings',     label: 'Settings',         Icon: Settings2 },
+  { to: '/faq',          label: 'FAQ',              Icon: CircleHelp },
+  { to: '/user-manual',  label: 'User Manual',      Icon: BookOpen },
 ];
 
 export default function Sidebar({ isOpen = false, onClose = () => {} }) {

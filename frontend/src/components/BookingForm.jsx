@@ -1028,6 +1028,18 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
     }
   };
 
+  const getAssignedPersonnelName = (personnelId) => {
+    const person = lookupsData.personnel.find(
+      (item) => String(item.personnel_id) === String(personnelId)
+    );
+    if (!person) return '—';
+
+    return person.full_name
+      || [person.first_name, person.middle_name, person.last_name].filter(Boolean).join(' ')
+      || person.display_name
+      || '—';
+  };
+
   const renderPersonnelField = (role, label) => {
     const source = form[`${role}_source`] || 'direct';
     const selectedVendorId = form[`${role}_vendor_id`] || '';
@@ -2050,9 +2062,14 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
                     {renderInput('subcon_rate', 'e.g. 5', 'number')}
                   </Field>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14, marginBottom: 14 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 14, marginBottom: 14 }}>
                   {form.driver_id && (
                     <>
+                      <Field label="Driver Name">
+                        <output style={{ ...readOnlyStyle, display: 'block' }}>
+                          {getAssignedPersonnelName(form.driver_id)}
+                        </output>
+                      </Field>
                       <Field label="Driver Gross Rate">
                         {renderInput('driver_rate', 'e.g. 5', 'number')}
                       </Field>
@@ -2068,6 +2085,11 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
                   )}
                   {form.helper1_id && (
                     <>
+                      <Field label="Helper 1 Name">
+                        <output style={{ ...readOnlyStyle, display: 'block' }}>
+                          {getAssignedPersonnelName(form.helper1_id)}
+                        </output>
+                      </Field>
                       <Field label="Helper 1 Gross Rate">
                         {renderInput('helper1_rate', 'e.g. 5', 'number')}
                       </Field>
@@ -2083,6 +2105,11 @@ export default function BookingFormModal({ isOpen, onClose, onSaved, editBooking
                   )}
                   {form.helper2_id && (
                     <>
+                      <Field label="Helper 2 Name">
+                        <output style={{ ...readOnlyStyle, display: 'block' }}>
+                          {getAssignedPersonnelName(form.helper2_id)}
+                        </output>
+                      </Field>
                       <Field label="Helper 2 Gross Rate">
                         {renderInput('helper2_rate', 'e.g. 5', 'number')}
                       </Field>
